@@ -8,13 +8,24 @@ This project follows the spirit of Keep a Changelog and uses semantic versioning
 
 ### Added
 
+- Optional `#quickchat` fast lane (`quick_channel_id` in `config.toml`) running `QuickCodexAppServer` on the priority service tier with low reasoning effort, isolated worker directories, overlapped reaction/thread setup, and immediate event-driven worker wake-up.
+- Optional, opt-in two-stage read-only quick lookup (`codex_discord_bridge/quick_reader.py` and `quick_lookup.py`) plus owner-private workspace search hints and single tracked progress updates (`codex_discord_bridge/cloud_speed.py`), disabled by default unless explicitly configured and gated by a `quick-lookup.disabled` kill switch.
+- Mobile-first Discord presentation formatter (`codex_discord_bridge/mobile.py`) converting Markdown pipe tables into phone-readable bullet lists while preserving fenced code blocks and inline code.
+- Data-driven Codex CLI pin manifest (`codex_discord_bridge/codex_pins.json`) and self-service `scripts/repin_codex.py` validator that fails closed when `ServerRequest` or required client protocol methods change.
+- Persistent direct HTTPS connection reuse pool in `codex_discord_bridge/discord_io.py` (no proxies, no redirects) plus verified channel/guild/parent identity checks for history recovery responses that omit `guild_id`.
+- Pre-dispatch subscription admission hook and `JobStore.requeue_pre_dispatch` so cooling subscriptions requeue cleanly without falling back to metered API keys.
+- Headless multi-subscription Claude worker dispatcher (`conversations/dispatch_headless.py`) wired to `subscription_router/`, with per-thread serialization, 5-minute replace protection, process-group stop, and machine-wide concurrency caps.
+- Thread Guard (`conversations/thread_guard.py`) implementing rolling 72-hour drop recovery across active and recently archived threads, multi-message recovery, error-stub filtering, configurable anti-cron-masking broadcast patterns, and pre-send mid-flight thread checks.
+- Bot-thread owner auto-membership (`PUT /channels/{thread_id}/thread-members/{user_id}`) in `approval/create_thread.py` so bot-authored threads appear immediately in the owner's Discord sidebar.
+- `--message-file`, lone `.txt`/`.md` auto-inlining, literal newline normalization, and code-fence-aware chunking in `approval/send_message.py`.
+- Optional subscription router (`subscription_router/`) that spreads headless work across several Claude logins, Codex, Cursor and Google Antigravity by lane, with scope, capability and hook-tier filters, provider limit learning with reset-time cooldowns, failover, per-run model logging, a value-free headroom probe, and a one-switch rollback.
 - Optional Codex Discord orchestrator with a dedicated bot, channel, owner-only ingress policy, headless LaunchAgent, official OpenAI App Server client, and read-only local monitor.
 - Isolated Codex `CODEX_HOME`, reviewed config, and separately scoped ChatGPT subscription login through the official macOS Keychain backend, without a manually supplied OpenAI API key or reuse of normal `~/.codex`.
 - Canonical Codex state placement below `~/Library/Application Support/Discoparty`, with matching installer and runtime ownership, mode, topology, and symlink checks so authentication and rollout state cannot be redirected into another Git checkout or synced working tree.
 - Private immutable Apple Silicon Python venv identified by CPython version, dependency version, and lock hash, with binary-only wheels, installed-distribution verification, a private manifest, and atomic publication.
-- Exact official Codex CLI `0.151.0` native arm64 pin with `gpt-5.6-sol`, OpenAI provider, Ultra reasoning, and fallback disabled.
+- Data-driven Codex CLI pin (`codex_discord_bridge/codex_pins.json`, currently `0.179.0` with `gpt-6.3-astra`, OpenAI provider, Medium reasoning, Light reasoning on Fast tier for `#quickchat`, and fallback disabled; originally introduced at `0.151.0` / `gpt-5.6-sol` / Ultra).
 - Custom `discoparty-workspace-only` default with root and temporary-directory denies, agent-tool network off, untrusted project roots, and disabled project config, MCP, apps, web, Browser, Computer Use, hooks, plugins, local automation, skill search, and every non-canonical skill.
-- Exact shared Vault ELI5 and VinayTalks discovery through a validated two-link isolated bridge, complete closure hashing, policy-fingerprint binding, explicit per-turn skill items, and drift checks before and immediately after turn start.
+- Exact shared Vault ELI5 and Web Artifact discovery through a validated two-link isolated bridge, complete closure hashing, policy-fingerprint binding, explicit per-turn skill items, and drift checks before and immediately after turn start.
 - Mechanically derived mode `0400` snapshot of the six canonical Vault P0 sections, with source and snapshot hashes bound into policy and revalidated around every Codex turn. Claude validates the same seal at launcher startup and inherits it through listener and subagent prompts.
 - Disabled project-document discovery and rejected administrator configuration requirements in both authority modes, with the optional external `instructions_file` as the only additional instruction source. Trusted file loading rejects hardlinks, symlink components, unstable or writable ancestry, and lexical, canonical, or filesystem-alias overlap with the workspace.
 - Explicit release block for `danger-full-access` after exact Codex `0.151.0` testing showed that hook framework and process failures can fail open. The reviewed workspace-only profile remains the supported authority boundary.
@@ -36,7 +47,7 @@ This project follows the spirit of Keep a Changelog and uses semantic versioning
 - Exact Apple M5 Max-gated installer and fail-closed pins for the reviewed Codex CLI, launcher, Apple Silicon binary, experimental schema bundle, and server request method set.
 - Separate Codex installer and Keychain account so the original Claude installation remains backward compatible.
 - Keychain-to-process Claude token launch with no credential in argv or on disk, stale plugin `.env` rejection, and explicit same-user process-memory risk.
-- Explicit legacy `com.thesystem` Codex takeover with exact plist and ledger validation, dual-run refusal, opt-in Keychain import over standard input, late process-tree quiesce, private backup, policy-scoped root-cursor handoff, fail-closed bootstrap authorization, and rollback state tracking.
+- Explicit legacy `com.example.legacy` Codex takeover with exact plist and ledger validation, dual-run refusal, opt-in Keychain import over standard input, late process-tree quiesce, private backup, policy-scoped root-cursor handoff, fail-closed bootstrap authorization, and rollback state tracking.
 - Dual-provider setup, architecture, security, operations, FAQ, and contribution documentation with official OpenAI references.
 - GitHub Actions CI for Python 3.11, 3.12, and 3.13.
 - Root Code of Conduct.
@@ -46,7 +57,8 @@ This project follows the spirit of Keep a Changelog and uses semantic versioning
 
 ### Changed
 
-- Moved the reviewed Codex CLI pin from `0.151.0` to `0.153.4`, with re-verified npm launcher and native arm64 binary SHA-256 hashes and a regenerated experimental schema bundle hash. The prior pin made the bridge refuse to start on a current Codex install.
+- Upgraded the reviewed Codex CLI baseline from `0.153.4` (`gpt-5.6-sol`, Ultra reasoning) to `0.179.0` (`gpt-6.3-astra`, Medium reasoning; Light reasoning on Fast tier for `#quickchat`), dropped removed `currentTime/read` from `EXPECTED_SERVER_REQUEST_METHODS` while retaining its inert handler, and raised `max_concurrent_workers` ceiling from 4 to 8.
+- Scrubbed legacy private workspace and site references from example configuration, installers, shared-skill fixtures, and documentation, replacing them with generic placeholders.
 
 ## [0.1.0-pre] - 2026-05-24
 

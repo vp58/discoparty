@@ -46,7 +46,7 @@ mkdir -p \
   "$TEST_ROOT/claude-workspace/.claude/hooks" \
   "$TEST_ROOT/claude-workspace/x_System/Scripts" \
   "$TEST_ROOT/claude-workspace/x_System/Skills/eli5" \
-  "$TEST_ROOT/claude-workspace/x_System/Skills/marketing/websites/vinaytalks" \
+  "$TEST_ROOT/claude-workspace/x_System/Skills/publishing/web-artifact" \
   "$TEST_ROOT/claude-workspace/x_System/Skills/triage" \
   "$TEST_ROOT/claude-workspace/x_System/Skills/skill-finder"
 
@@ -57,12 +57,12 @@ description: Test ELI5 skill.
 ---
 # ELI5
 EOF
-cat > "$TEST_ROOT/claude-workspace/x_System/Skills/marketing/websites/vinaytalks/SKILL.md" <<'EOF'
+cat > "$TEST_ROOT/claude-workspace/x_System/Skills/publishing/web-artifact/SKILL.md" <<'EOF'
 ---
-name: marketing/websites/vinaytalks
-description: Test vinaytalks skill.
+name: publishing/web-artifact
+description: Test web-artifact skill.
 ---
-# vinaytalks
+# web-artifact
 EOF
 cat > "$TEST_ROOT/claude-workspace/x_System/Skills/triage/SKILL.md" <<'EOF'
 ---
@@ -142,6 +142,7 @@ cp "$REPO_ROOT/conversations/listener_contract.py" "$TEST_REPO/conversations/lis
 cp "$REPO_ROOT/conversations/vault_policy.py" "$TEST_REPO/conversations/vault_policy.py"
 cp "$REPO_ROOT/cx-chat-listener/CLAUDE.md" "$TEST_REPO/cx-chat-listener/CLAUDE.md"
 cp "$REPO_ROOT/codex_discord_bridge/codex_auth.py" "$TEST_REPO/codex_discord_bridge/codex_auth.py"
+cp "$REPO_ROOT/codex_discord_bridge/codex_pins.json" "$TEST_REPO/codex_discord_bridge/codex_pins.json"
 cp "$REPO_ROOT/codex_discord_bridge/codex_policy.py" "$TEST_REPO/codex_discord_bridge/codex_policy.py"
 cp "$REPO_ROOT/codex_discord_bridge/shared_skills.py" "$TEST_REPO/codex_discord_bridge/shared_skills.py"
 cp "$REPO_ROOT/codex_discord_bridge/shared_hooks.py" "$TEST_REPO/codex_discord_bridge/shared_hooks.py"
@@ -281,7 +282,7 @@ cat > "$FAKE_BIN/codex" <<'EOF'
 #!/usr/bin/env bash
 "${DISCOPARTY_TEST_SECRET_PROBE:?}" "$0" "$@"
 case "${1:-}" in
-  --version) echo "codex-cli 0.151.0" ;;
+  --version) echo "codex-cli 0.179.0" ;;
   login)
     [ "${2:-}" = "status" ] || exit 2
     [ -n "${CODEX_HOME:-}" ] || exit 3
@@ -429,7 +430,7 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$account" ] || exit 2
 case "$service" in
-  thesystem-secret) entry="$HOME/.fake-keychain-thesystem-$account" ;;
+  legacy-secret) entry="$HOME/.fake-keychain-legacy-$account" ;;
   *) entry="$HOME/.fake-keychain-$account" ;;
 esac
 case "$operation" in
@@ -880,8 +881,8 @@ grep -Fq "shared_skills_root = \"$TEST_ROOT/claude-workspace/x_System/Skills\"" 
   "$TEST_REPO/config.toml"
 [ "$(readlink "$INSTALLED_CODEX_HOME/skills/eli5")" = \
   "$TEST_ROOT/claude-workspace/x_System/Skills/eli5" ]
-[ "$(readlink "$INSTALLED_CODEX_HOME/skills/vinaytalks")" = \
-  "$TEST_ROOT/claude-workspace/x_System/Skills/marketing/websites/vinaytalks" ]
+[ "$(readlink "$INSTALLED_CODEX_HOME/skills/web-artifact")" = \
+  "$TEST_ROOT/claude-workspace/x_System/Skills/publishing/web-artifact" ]
 [ "$(readlink "$INSTALLED_CODEX_HOME/skills/triage")" = \
   "$TEST_ROOT/claude-workspace/x_System/Skills/triage" ]
 [ "$(readlink "$INSTALLED_CODEX_HOME/skills/skill-finder")" = \
@@ -962,7 +963,7 @@ text = path.read_text()
 old = "max_concurrent_workers = 4"
 if text.count(old) != 1:
     raise SystemExit("worker-pool fixture is not unique")
-path.write_text(text.replace(old, "max_concurrent_workers = 5", 1))
+path.write_text(text.replace(old, "max_concurrent_workers = 9", 1))
 PY
 if env "${COMMON_ENV[@]}" \
   DISCOPARTY_CODEX_FULL_COMPUTER_ACCESS_ACCEPTED=FULL_COMPUTER_ACCESS_ACCEPTED \
@@ -971,7 +972,7 @@ if env "${COMMON_ENV[@]}" \
   echo "installer accepted max_concurrent_workers outside 1..4" >&2
   exit 1
 fi
-grep -Fq "codex.max_concurrent_workers must be between 1 and 4" \
+grep -Fq "codex.max_concurrent_workers must be between 1 and 8" \
   "$TEST_ROOT/worker-pool-range.log"
 cp "$TEST_ROOT/config-valid-worker-pool.toml" "$TEST_REPO/config.toml"
 chmod 600 "$TEST_REPO/config.toml"
@@ -1072,7 +1073,7 @@ CLAUDE_COMMON_ENV=(
 
 CLAUDE_REJECTED_WORKSPACE="$TEST_ROOT/claude-rejected-workspace"
 cp "$TEST_REPO/config.toml" "$TEST_ROOT/config-before-legacy-guard.toml"
-touch "$TEST_HOME/Library/LaunchAgents/com.thesystem.discord-gateway-client.plist"
+touch "$TEST_HOME/Library/LaunchAgents/com.example.legacy.discord-gateway-client.plist"
 if env "${CLAUDE_COMMON_ENV[@]}" \
   "DISCORD_BOT_TOKEN=claude-token" \
   "WORKSPACE_ROOT=$CLAUDE_REJECTED_WORKSPACE" \
@@ -1081,12 +1082,12 @@ if env "${CLAUDE_COMMON_ENV[@]}" \
   "DISCOPARTY_OWNER_USER_ID=200000000000000013" \
   "$TEST_REPO/install.sh" --scratch --non-interactive --reinstall \
   >"$TEST_ROOT/claude-legacy-plist.log" 2>&1; then
-  echo "Claude installer accepted a legacy com.thesystem gateway plist" >&2
+  echo "Claude installer accepted a legacy com.example.legacy gateway plist" >&2
   exit 1
 fi
 grep -Fq "Legacy Claude Discord footprint detected" \
   "$TEST_ROOT/claude-legacy-plist.log"
-rm -f "$TEST_HOME/Library/LaunchAgents/com.thesystem.discord-gateway-client.plist"
+rm -f "$TEST_HOME/Library/LaunchAgents/com.example.legacy.discord-gateway-client.plist"
 cmp "$TEST_ROOT/config-before-legacy-guard.toml" "$TEST_REPO/config.toml"
 test ! -e "$CLAUDE_REJECTED_WORKSPACE"
 test ! -e "$TEST_HOME/.fake-keychain-discord-bot-token"
@@ -1113,7 +1114,7 @@ printf '%s\n' loaded > "$LEGACY_CLAUDE_STATE"
 if env "${CLAUDE_COMMON_ENV[@]}" \
   "DISCOPARTY_TEST_LAUNCHCTL_SCENARIO=stateful" \
   "DISCOPARTY_TEST_LAUNCHCTL_STATE=$LEGACY_CLAUDE_STATE" \
-  "DISCOPARTY_TEST_LAUNCHCTL_LOADED_LABEL=com.thesystem.discord-gateway-client" \
+  "DISCOPARTY_TEST_LAUNCHCTL_LOADED_LABEL=com.example.legacy.discord-gateway-client" \
   "DISCORD_BOT_TOKEN=claude-token" \
   "WORKSPACE_ROOT=$CLAUDE_REJECTED_WORKSPACE" \
   "DISCOPARTY_LISTEN_CHANNEL_ID=200000000000000011" \
@@ -1124,7 +1125,7 @@ if env "${CLAUDE_COMMON_ENV[@]}" \
   echo "Claude installer accepted a loaded legacy gateway without a plist" >&2
   exit 1
 fi
-grep -Fq "com.thesystem.discord-gateway-client (loaded)" \
+grep -Fq "com.example.legacy.discord-gateway-client (loaded)" \
   "$TEST_ROOT/claude-legacy-loaded.log"
 cmp "$TEST_ROOT/config-before-legacy-guard.toml" "$TEST_REPO/config.toml"
 test ! -e "$CLAUDE_REJECTED_WORKSPACE"
@@ -1161,7 +1162,7 @@ old = (
     'keychain_account = "discord-bot-token-codex"'
 )
 new = (
-    'keychain_service = "thesystem-secret"\n'
+    'keychain_service = "legacy-secret"\n'
     'keychain_account = "codex-separation-test"'
 )
 if text.count(old) != 1:
@@ -1170,7 +1171,7 @@ path.write_text(text.replace(old, new, 1))
 PY
 mv \
   "$TEST_HOME/.fake-keychain-discord-bot-token-codex" \
-  "$TEST_HOME/.fake-keychain-thesystem-codex-separation-test"
+  "$TEST_HOME/.fake-keychain-legacy-codex-separation-test"
 cp "$TEST_REPO/config.toml" "$TEST_ROOT/config-custom-keychain-before-reject.toml"
 if env "${CLAUDE_COMMON_ENV[@]}" \
   "DISCORD_BOT_TOKEN=codex-test-token-without-spaces-123" \
@@ -1189,7 +1190,7 @@ cmp "$TEST_ROOT/config-custom-keychain-before-reject.toml" "$TEST_REPO/config.to
 test ! -e "$CLAUDE_REJECTED_WORKSPACE"
 test ! -e "$TEST_HOME/.fake-keychain-discord-bot-token"
 mv \
-  "$TEST_HOME/.fake-keychain-thesystem-codex-separation-test" \
+  "$TEST_HOME/.fake-keychain-legacy-codex-separation-test" \
   "$TEST_HOME/.fake-keychain-discord-bot-token-codex"
 cp "$TEST_ROOT/config-before-custom-codex-keychain.toml" "$TEST_REPO/config.toml"
 chmod 600 "$TEST_REPO/config.toml"
@@ -1302,13 +1303,13 @@ SOURCEABLE_INSTALLER="$TEST_ROOT/install-codex-sourceable.sh"
 sed '$d' "$TEST_REPO/install-codex.sh" > "$SOURCEABLE_INSTALLER"
 
 # Build an exact, private legacy deployment fixture under a separate HOME.
-# All launchd and Keychain operations below use fakes; the live com.thesystem
+# All launchd and Keychain operations below use fakes; the live com.example.legacy
 # service and its credentials are never inspected or changed by this test.
 LEGACY_TEST_ROOT="$TEST_ROOT/legacy-takeover"
 LEGACY_TEST_HOME="$LEGACY_TEST_ROOT/home"
-LEGACY_TEST_REPO="$LEGACY_TEST_HOME/TheSystem/x_System/Assistant/codex-discord-bridge"
-LEGACY_TEST_PLIST="$LEGACY_TEST_HOME/Library/LaunchAgents/com.thesystem.codex-discord-bridge.plist"
-LEGACY_TEST_STATE="$LEGACY_TEST_HOME/Library/Application Support/thesystem/codex-discord"
+LEGACY_TEST_REPO="$LEGACY_TEST_HOME/workspace/x_System/Assistant/codex-discord-bridge"
+LEGACY_TEST_PLIST="$LEGACY_TEST_HOME/Library/LaunchAgents/com.example.legacy.codex-discord-bridge.plist"
+LEGACY_TEST_STATE="$LEGACY_TEST_HOME/Library/Application Support/legacy-orchestrator/codex-discord"
 LEGACY_NEW_STATE="$LEGACY_TEST_HOME/Library/Application Support/Discoparty/codex-discord"
 LEGACY_LAUNCH_STATE="$LEGACY_TEST_ROOT/legacy.launch-state"
 LEGACY_NEW_LAUNCH_STATE="$LEGACY_TEST_ROOT/discoparty.launch-state"
@@ -1324,7 +1325,7 @@ create_legacy_fixture() {
   local trust="${1:-public}"
   local job_state="${2:-completed}"
   rm -rf \
-    "$LEGACY_TEST_HOME/Library/Application Support/thesystem" \
+    "$LEGACY_TEST_HOME/Library/Application Support/legacy-orchestrator" \
     "$LEGACY_TEST_HOME/Library/Application Support/Discoparty" \
     "$LEGACY_TEST_REPO"
   rm -f \
@@ -1332,7 +1333,7 @@ create_legacy_fixture() {
     "$LEGACY_TEST_HOME/Library/LaunchAgents/com.discoparty.codex-discord-bridge.plist" \
     "$LEGACY_DISABLED_STATE" \
     "$LEGACY_TEST_HOME/.fake-keychain-discord-bot-token-codex" \
-    "$LEGACY_TEST_HOME/.fake-keychain-thesystem-discord-bot-token-admin" \
+    "$LEGACY_TEST_HOME/.fake-keychain-legacy-discord-bot-token-admin" \
     "$LEGACY_MUTATION_MARKER"
   : > "$LEGACY_ORDER"
   : > "$LEGACY_STATE_TRANSITIONS"
@@ -1347,8 +1348,8 @@ create_legacy_fixture() {
   printf '%s\n' loaded > "$LEGACY_LAUNCH_STATE"
   printf '%s\n' unloaded > "$LEGACY_NEW_LAUNCH_STATE"
   printf '%s' 'codex-test-token-without-spaces-123' \
-    > "$LEGACY_TEST_HOME/.fake-keychain-thesystem-discord-bot-token-admin"
-  chmod 600 "$LEGACY_TEST_HOME/.fake-keychain-thesystem-discord-bot-token-admin"
+    > "$LEGACY_TEST_HOME/.fake-keychain-legacy-discord-bot-token-admin"
+  chmod 600 "$LEGACY_TEST_HOME/.fake-keychain-legacy-discord-bot-token-admin"
 
   "$REAL_PYTHON" - \
     "$LEGACY_TEST_PLIST" "$LEGACY_TEST_REPO" "$LEGACY_TEST_HOME" \
@@ -1382,7 +1383,7 @@ home = Path(home_raw).resolve(strict=True)
 workspace = Path(workspace_raw).resolve(strict=True)
 database = Path(database_raw)
 payload = {
-    "Label": "com.thesystem.codex-discord-bridge",
+    "Label": "com.example.legacy.codex-discord-bridge",
     "ProgramArguments": [
         "/opt/homebrew/bin/python3",
         "-m",
@@ -1405,10 +1406,10 @@ payload = {
         "CODEX_DISCORD_WORKSPACE": str(workspace),
     },
     "StandardOutPath": str(
-        home / "Library/Logs/TheSystem/codex-discord-bridge.stdout.log"
+        home / "Library/Logs/LegacyOrchestrator/codex-discord-bridge.stdout.log"
     ),
     "StandardErrorPath": str(
-        home / "Library/Logs/TheSystem/codex-discord-bridge.stderr.log"
+        home / "Library/Logs/LegacyOrchestrator/codex-discord-bridge.stderr.log"
     ),
     "RunAtLoad": True,
     "KeepAlive": {"Crashed": True, "SuccessfulExit": False},
@@ -1462,7 +1463,7 @@ target="${2:-}"
 case "$command_name" in
   print)
     case "$target" in
-      */com.thesystem.codex-discord-bridge)
+      */com.example.legacy.codex-discord-bridge)
         [ "$(cat "$DISCOPARTY_TEST_LEGACY_LAUNCH_STATE")" = "loaded" ] || exit 1
         printf '    pid = %s\n' "${DISCOPARTY_TEST_LEGACY_PID:-999999}"
         ;;
@@ -1474,12 +1475,12 @@ case "$command_name" in
     ;;
   print-disabled)
     if [ -e "$DISCOPARTY_TEST_LEGACY_DISABLED_STATE" ]; then
-      printf '"com.thesystem.codex-discord-bridge" => true\n'
+      printf '"com.example.legacy.codex-discord-bridge" => true\n'
     fi
     ;;
   bootout)
     case "$target" in
-      */com.thesystem.codex-discord-bridge)
+      */com.example.legacy.codex-discord-bridge)
         [ "$(cat "$DISCOPARTY_TEST_LEGACY_LAUNCH_STATE")" = "loaded" ] || exit 93
         printf '%s\n' unloaded > "$DISCOPARTY_TEST_LEGACY_LAUNCH_STATE"
         ;;
@@ -1499,7 +1500,7 @@ case "$command_name" in
   bootstrap)
     plist_path="${3:-}"
     case "${plist_path##*/}" in
-      com.thesystem.codex-discord-bridge.plist)
+      com.example.legacy.codex-discord-bridge.plist)
         printf '%s\n' loaded > "$DISCOPARTY_TEST_LEGACY_LAUNCH_STATE"
         ;;
       com.discoparty.codex-discord-bridge.plist)
@@ -1716,7 +1717,7 @@ env "${LEGACY_COMMON_ENV[@]}" \
   >"$TEST_ROOT/legacy-success.log"
 
 render_line="$(grep -n -m 1 '^stage-render-plist$' "$LEGACY_ORDER" | cut -d: -f1)"
-legacy_bootout_line="$(grep -n -m 1 '^launchctl bootout .*/com.thesystem.codex-discord-bridge$' "$LEGACY_ORDER" | cut -d: -f1)"
+legacy_bootout_line="$(grep -n -m 1 '^launchctl bootout .*/com.example.legacy.codex-discord-bridge$' "$LEGACY_ORDER" | cut -d: -f1)"
 replacement_bootstrap_line="$(grep -n -m 1 '^replacement-bootstrap$' "$LEGACY_ORDER" | cut -d: -f1)"
 [ "$render_line" -lt "$legacy_bootout_line" ]
 [ "$legacy_bootout_line" -lt "$replacement_bootstrap_line" ]
@@ -1732,7 +1733,7 @@ cmp "$LEGACY_TEST_ROOT/expected-states" "$LEGACY_STATE_TRANSITIONS"
 test -e "$LEGACY_DISABLED_STATE"
 [ "$(cat "$LEGACY_TEST_HOME/.fake-keychain-discord-bot-token-codex")" = \
   "codex-test-token-without-spaces-123" ]
-[ "$(cat "$LEGACY_TEST_HOME/.fake-keychain-thesystem-discord-bot-token-admin")" = \
+[ "$(cat "$LEGACY_TEST_HOME/.fake-keychain-legacy-discord-bot-token-admin")" = \
   "codex-test-token-without-spaces-123" ]
 "$REAL_PYTHON" - \
   "$LEGACY_NEW_STATE" "$LEGACY_POLICY_BINDING" "$LEGACY_ROOT_CURSOR" <<'PY'
@@ -1751,7 +1752,7 @@ assert payload["state"] == "new_ready"
 assert payload["root_cursor"] == cursor
 backup = Path(payload["backup_dir"])
 assert backup.parent == state / "migration-backups"
-for path in (marker, backup / "jobs.sqlite3", backup / "manifest.json", backup / "com.thesystem.codex-discord-bridge.plist"):
+for path in (marker, backup / "jobs.sqlite3", backup / "manifest.json", backup / "com.example.legacy.codex-discord-bridge.plist"):
     metadata = path.lstat()
     assert stat.S_ISREG(metadata.st_mode)
     assert stat.S_IMODE(metadata.st_mode) == 0o600

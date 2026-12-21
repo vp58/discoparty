@@ -19,7 +19,7 @@ from vault_policy import (
     validate_vault_policy_seal,
 )
 
-EXPECTED_SHA256 = "e4e09955054ea102161e8bab00e362da8004d13d2c0b38162cc87a2a18f57256"
+EXPECTED_SHA256 = "1aabdd7014996f5816647ed7bd1231a5a8b55cd6b5d2a6ca208156af5a7dbc0b"
 # These are public protocol markers, not credentials.
 READINESS_TOKEN = "DISCOPARTY_LISTENER_READY_v1_7f29c4b1"  # nosec B105
 TAKEOVER_DRAIN_TOKEN_PREFIX = (  # nosec B105

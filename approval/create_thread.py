@@ -32,8 +32,13 @@ def _read_request() -> dict[str, Any]:
         payload = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise RuntimeError("thread request must be one UTF-8 JSON object") from exc
-    expected = {"operation", "channel_id", "message_id", "name", "auto_archive"}
-    if not isinstance(payload, dict) or set(payload) != expected:
+    required = {"operation", "channel_id", "message_id", "name", "auto_archive"}
+    optional = {"add_member"}
+    if (
+        not isinstance(payload, dict)
+        or not required.issubset(payload)
+        or not set(payload).issubset(required | optional)
+    ):
         raise RuntimeError("thread request has an invalid object shape")
     if payload["operation"] not in {"create", "reconcile", "recover"}:
         raise RuntimeError("thread operation must be create, reconcile, or recover")
@@ -52,6 +57,15 @@ def _read_request() -> dict[str, Any]:
         raise RuntimeError("thread name is invalid")
     if payload["auto_archive"] not in {60, 1440, 4320, 10080}:
         raise RuntimeError("thread auto-archive duration is invalid")
+    if "add_member" in payload:
+        add_member = payload["add_member"]
+        if not isinstance(add_member, bool):
+            if (
+                not isinstance(add_member, str)
+                or not SNOWFLAKE.fullmatch(add_member)
+                or add_member != CONFIG.discord.owner_user_id
+            ):
+                raise RuntimeError("add_member may only be a boolean or the configured owner_user_id")
     return payload
 
 
@@ -198,6 +212,28 @@ def _resolve_thread(
         return reconciled
 
 
+def add_thread_member(token: str, thread_id: str, user_id: str) -> bool:
+    """Add user_id to thread_id so bot-authored threads appear in the owner's Discord sidebar."""
+    if not SNOWFLAKE.fullmatch(str(thread_id)) or not SNOWFLAKE.fullmatch(str(user_id)):
+        raise RuntimeError("thread_id and user_id must be valid Discord snowflakes")
+    try:
+        json_request(
+            "PUT",
+            f"/channels/{thread_id}/thread-members/{user_id}",
+            token,
+            None,
+            timeout=15,
+            max_attempts=2,
+        )
+        return True
+    except DiscordHTTPError as exc:
+        print(
+            f"warning: add_thread_member HTTP {exc.status} for thread {thread_id}",
+            file=sys.stderr,
+        )
+        return False
+
+
 def main() -> int:
     request = _read_request()
     channel_id = request["channel_id"]
@@ -211,12 +247,23 @@ def main() -> int:
     if result.get("outcome") == "absent":
         output = result
     else:
+        add_member = request.get("add_member")
+        member_added = False
+        if add_member is True and CONFIG.discord.owner_user_id:
+            member_added = add_thread_member(token, result["id"], CONFIG.discord.owner_user_id)
+        elif (
+            isinstance(add_member, str)
+            and CONFIG.discord.owner_user_id
+            and add_member == CONFIG.discord.owner_user_id
+        ):
+            member_added = add_thread_member(token, result["id"], CONFIG.discord.owner_user_id)
         output = {
             "id": result["id"],
             "name": result["name"],
             "parent_id": result["parent_id"],
             "type": result["type"],
             "owner_id": result["owner_id"],
+            "member_added": member_added,
         }
     print(json.dumps(output, sort_keys=True))
     return 0

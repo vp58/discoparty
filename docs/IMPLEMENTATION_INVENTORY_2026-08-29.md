@@ -119,23 +119,14 @@ Documents the dual-lane design, setup, security decision, current official featu
 - **Added:** `docs/SECURITY_REVIEW_2026-08-29.md`
 - **Modified:** `docs/SETUP.md`
 
-## Canonical Vault files
+## Canonical shared workspace files
 
-These files make the policy, hooks, operational memory, and ELI5 plus VinayTalks routing shared across Claude and Codex.
+These external workspace files (configured outside the Disco Party repository via `[paths].workspace_root` and `[codex].shared_skills_root`) provide shared policy, hooks, and skills across Claude and Codex:
 
-- **Modified:** `/Users/vinaypatankar/TheSystem/.claude/hooks/em-dash-write-validator.py`
-- **Modified:** `/Users/vinaypatankar/TheSystem/.claude/hooks/security-validator.sh`
-- **Added:** `/Users/vinaypatankar/TheSystem/.claude/hooks/security_validator.py`
-- **Modified:** `/Users/vinaypatankar/TheSystem/CLAUDE.md`
-- **Modified:** `/Users/vinaypatankar/TheSystem/Atlas/Reference/Claude Code Guide.md`
-- **Modified:** `/Users/vinaypatankar/TheSystem/x_System/Assistant/MEMORY.md`
-- **Modified:** `/Users/vinaypatankar/TheSystem/x_System/Assistant/daily/2026-08-29.md`
-- **Modified:** `/Users/vinaypatankar/TheSystem/x_System/Scripts/outbound-send-gate-hook.sh`
-- **Modified:** `/Users/vinaypatankar/TheSystem/x_System/Scripts/outbound_send_gate_hook.py`
-- **Added:** `/Users/vinaypatankar/TheSystem/x_System/Scripts/tests/test_shared_hook_guards.py`
+- Workspace hook scripts (`.claude/hooks/` and `x_System/Scripts/` outbound send gate)
+- Workspace policy document (`CLAUDE.md`)
+- Canonical shared skill directories (`x_System/Skills/skill-finder`, `eli5`, `publishing/web-artifact`, `triage`)
 
-## VinayTalks artifact
+## Architecture overview artifact
 
-This file explains the architecture, flow, security decision, official research, and rollout status in the required visual format.
-
-- **Modified:** `/Users/vinaypatankar/Websites/vinaytalks/src/pages/codex-discord-m5-8c3f72a1/index.astro`
+An optional static overview page can be generated using the `publishing/web-artifact` skill to summarize architecture, flow, security posture, and rollout status.

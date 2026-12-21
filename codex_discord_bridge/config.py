@@ -147,7 +147,7 @@ class Config:
     sandbox_mode: str = "workspace-write"
     full_computer_access_accepted: bool = False
     instructions_file: Path | None = None
-    shared_skills_root: Path = Path.home() / "TheSystem/x_System/Skills"
+    shared_skills_root: Path = Path.home() / "workspace/x_System/Skills"
     keychain_service: str = "discoparty-secret"
     keychain_account: str = "discord-bot-token-codex"
     max_messages_per_minute: int = 5
@@ -157,6 +157,36 @@ class Config:
     max_input_chars: int = 12_000
     retention_days: int = 30
     max_database_bytes: int = 268_435_456
+    quick_channel_id: str | None = None
+    quick_lookup_enabled: bool = False
+    quick_lookup_bin: str = ""
+    quick_lookup_collections: tuple[str, ...] = ()
+
+    def root_channel_ids(self) -> tuple[str, ...]:
+        """Every root channel this bridge accepts new conversations in."""
+        return tuple(c for c in (self.channel_id, self.quick_channel_id) if c)
+
+    def lane_for_root(self, channel_id: str) -> str | None:
+        cid = str(channel_id)
+        if cid == self.channel_id:
+            return "cloud"
+        if self.quick_channel_id and cid == self.quick_channel_id:
+            return "quick"
+        return None
+
+    def root_channel_for_lane(self, lane: str) -> str:
+        if lane == "quick":
+            if not self.quick_channel_id:
+                raise ValueError("quickchat root channel is not configured")
+            return self.quick_channel_id
+        return self.channel_id
+
+    def for_root(self, channel_id: str) -> "Config":
+        from dataclasses import replace
+
+        if self.lane_for_root(channel_id) is None:
+            raise ValueError(f"{channel_id} is not a configured root channel")
+        return replace(self, channel_id=str(channel_id))
 
     @property
     def vault_root(self) -> Path:
@@ -468,9 +498,28 @@ class Config:
         if (
             not isinstance(source.max_concurrent_workers, int)
             or isinstance(source.max_concurrent_workers, bool)
-            or not 1 <= source.max_concurrent_workers <= 4
+            or not 1 <= source.max_concurrent_workers <= 8
         ):
-            raise ValueError("codex.max_concurrent_workers must be between 1 and 4")
+            raise ValueError("codex.max_concurrent_workers must be between 1 and 8")
+        quick_channel_id = (getattr(source, "quick_channel_id", None) or "").strip() or None
+        if quick_channel_id is not None:
+            if (
+                not quick_channel_id.isascii()
+                or not quick_channel_id.isdecimal()
+                or not 17 <= len(quick_channel_id) <= 20
+                or quick_channel_id.startswith("0")
+            ):
+                raise ValueError("codex.quick_channel_id must be an immutable numeric Discord snowflake")
+            forbidden_ids = {
+                source.guild_id,
+                source.channel_id,
+                source.owner_user_id,
+                source.bot_user_id,
+                source.application_id,
+                *claude_channels,
+            }
+            if quick_channel_id in forbidden_ids:
+                raise ValueError("codex.quick_channel_id must differ from all other configured Discord IDs")
         return cls(
             **required_ids,
             channel_trust=source.channel_trust,
@@ -485,6 +534,10 @@ class Config:
             keychain_service=source.keychain_service,
             keychain_account=source.keychain_account,
             max_concurrent_workers=source.max_concurrent_workers,
+            quick_channel_id=quick_channel_id,
+            quick_lookup_enabled=bool(getattr(source, "quick_lookup_enabled", False)),
+            quick_lookup_bin=str(getattr(source, "quick_lookup_bin", "") or ""),
+            quick_lookup_collections=tuple(getattr(source, "quick_lookup_collections", ()) or ()),
             **limits,
         )
 

@@ -8,11 +8,14 @@ import tempfile
 from pathlib import Path
 
 
-MODEL_ID = "gpt-5.6-sol"
+MODEL_ID = "gpt-6.3-astra"
 MODEL_PROVIDER = "openai"
-REASONING_EFFORT = "ultra"
+REASONING_EFFORT = "medium"
+QUICK_REASONING_EFFORT = "low"
+DEFAULT_SERVICE_TIER = "default"
+QUICK_SERVICE_TIER = "priority"
 SAFE_PERMISSION_PROFILE = "discoparty-workspace-only"
-POLICY_BINDING_VERSION = 10
+POLICY_BINDING_VERSION = 11
 
 COMMON_INSTRUCTIONS = (
     "You are Disco Party's Codex workspace agent controlled through Discord. "

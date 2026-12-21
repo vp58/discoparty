@@ -348,11 +348,32 @@ class JobStore:
             db.commit()
             return cur.rowcount == 1
 
-    def claim(self, owner: str, lease_seconds: int = 300):
+    def set_lane(self, key: str, lane: str) -> None:
+        """Record which execution lane ('cloud' or 'quick') owns an event or thread."""
+        if lane not in {"cloud", "quick"}:
+            raise ValueError(f"unsupported lane: {lane}")
+        self.save_thread(f"lane:{key}", lane)
+
+    def lane_for(self, key: str) -> str:
+        """Return the lane for an event or thread, defaulting to 'cloud'."""
+        return self.thread_for(f"lane:{key}") or "cloud"
+
+    def requeue_pre_dispatch(self, event_id: str, owner: str, generation: int) -> bool:
+        """Return a freshly claimed job back to queued before any App Server work starts."""
+        now = int(time.time())
+        with self.connect() as db:
+            cur = db.execute(
+                "UPDATE jobs SET state='queued',owner=NULL,lease_until=NULL,updated_at=? "
+                "WHERE event_id=? AND state='running' AND owner=? AND generation=? AND policy_binding=?",
+                (now, event_id, owner, generation, self.policy_binding),
+            )
+            return cur.rowcount == 1
+
+    def claim(self, owner: str, lease_seconds: int = 300, *, lane: str | None = None):
         now = int(time.time())
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            row = db.execute(
+            rows = db.execute(
                 "SELECT candidate.event_id FROM jobs AS candidate "
                 "WHERE candidate.state='queued' AND candidate.ready=1 "
                 "AND candidate.policy_binding=? AND NOT EXISTS ("
@@ -361,12 +382,24 @@ class JobStore:
                 "AND active.policy_binding=candidate.policy_binding "
                 "AND COALESCE(active.discord_thread_id,active.channel_id)="
                 "COALESCE(candidate.discord_thread_id,candidate.channel_id)"
-                ") ORDER BY candidate.created_at,candidate.event_id LIMIT 1",
+                ") ORDER BY candidate.created_at,candidate.event_id",
                 (self.policy_binding,),
-            ).fetchone()
-            if row is None:
+            ).fetchall()
+            chosen = None
+            for (candidate_id,) in rows:
+                if lane is not None:
+                    lane_row = db.execute(
+                        "SELECT thread_id FROM sessions WHERE scope=?",
+                        (f"lane:{candidate_id}",),
+                    ).fetchone()
+                    candidate_lane = lane_row[0] if lane_row else "cloud"
+                    if candidate_lane != lane:
+                        continue
+                chosen = candidate_id
+                break
+            if chosen is None:
                 db.commit(); return None
-            event_id = row[0]
+            event_id = chosen
             cur = db.execute(
                 "UPDATE jobs SET state='running',owner=?,generation=generation+1,lease_until=?,updated_at=? "
                 "WHERE event_id=? AND state='queued' AND policy_binding=?",

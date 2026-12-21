@@ -48,7 +48,7 @@ Disco Party requires App Server `account/read` to report a ChatGPT account with 
 
 The installer derives a private immutable venv path from the CPython version, pinned `websockets` version, and requirements-lock hash. It builds new contents in a private staging directory, verifies installed-distribution hashes and a private manifest, publishes the result atomically, and reuses an existing exact path only after verification. The LaunchAgent points at that Python. Full computer access can still modify same-user files, including this venv.
 
-## Can Disco Party replace the older `com.thesystem` Codex bridge?
+## Can Disco Party replace the older `com.example.legacy` Codex bridge?
 
 Yes, but only through the explicit takeover path in [the setup guide](SETUP.md#take-over-the-reviewed-legacy-codex-bridge). An ordinary install refuses to coexist with the legacy label or plist. `--take-over-legacy` validates the exact old service, public-channel policy, private ledger, identity, and root cursor before staging. `--import-legacy-token` separately authorizes a direct Keychain-to-Keychain copy; it never imports the old shared Codex login, so Disco Party still requires a fresh official ChatGPT sign-in in its isolated `CODEX_HOME` scope.
 
@@ -66,7 +66,7 @@ Disco Party performs this comparison against the nonsecret account facts returne
 
 ## Which Codex model and reasoning level does it use?
 
-Disco Party pins [`gpt-5.6-sol`](https://developers.openai.com/api/docs/models/gpt-5.6-sol), provider `openai`, and Ultra reasoning, with provider-model fallback disabled. App Server model listing, effective config, thread creation, resume, and turn creation are checked against that policy.
+Disco Party pins `gpt-6.3-astra`, provider `openai`, and Medium reasoning (Light reasoning on Fast tier for optional `#quickchat`), with provider-model fallback disabled. App Server model listing, effective config, thread creation, resume, and turn creation are checked against that policy.
 
 ## Does it follow workspace `AGENTS.md` automatically?
 
@@ -74,7 +74,7 @@ No. Project roots stay untrusted, project-document byte allowance is zero, fallb
 
 ## Does Codex use the same Vault skills as Claude?
 
-Yes. The Vault remains the only maintained source. Disco Party exposes exactly the canonical `skill-finder`, `eli5`, `marketing/websites/vinaytalks`, and `triage` closures through four validated links in the isolated `CODEX_HOME`. It does not copy them into a Codex-specific fork. Skill-finder is injected on every turn, ELI5 requests also inject ELI5 and VinayTalks, asset or artifact creation also injects VinayTalks, and triage requests also inject triage.
+Yes. The Vault remains the only maintained source. Disco Party exposes exactly the canonical `skill-finder`, `eli5`, `publishing/web-artifact`, and `triage` closures through four validated links in the isolated `CODEX_HOME`. It does not copy them into a Codex-specific fork. Skill-finder is injected on every turn, ELI5 requests also inject ELI5 and Web Artifact, asset or artifact creation also injects Web Artifact, and triage requests also inject triage.
 
 The complete four-skill closure is hashed into the policy fingerprint and revalidated before and immediately after each turn starts. Full mode also selects and hashes the canonical Vault `CLAUDE.md` as its trusted bootstrap when no separate instruction file is configured. Skill-finder may read other live Vault skills through full shell access, but those additional files are not in the four-skill manifest and are not attested by this bridge. The working directory may not overlap the shared-skill or bootstrap source. These controls detect drift, but a full-access process running as the same macOS user is not isolated from the Vault during an active turn.
 
@@ -82,7 +82,7 @@ Disco Party also derives a private mode `0400` snapshot of the six canonical Vau
 
 ## Is App Server stable?
 
-OpenAI currently classifies `codex app-server` as experimental in the [Codex CLI reference](https://developers.openai.com/codex/cli/reference). Disco Party opts in to the official experimental capability, then pins Codex CLI `0.153.4`, the launcher and native arm64 binary hashes, generated schema bundle, server request method set, `gpt-5.6-sol`, OpenAI provider, and Ultra reasoning. An unreviewed update makes preflight fail closed.
+OpenAI currently classifies `codex app-server` as experimental in the [Codex CLI reference](https://developers.openai.com/codex/cli/reference). Disco Party opts in to the official experimental capability, then pins Codex CLI `0.179.0`, the launcher and native arm64 binary hashes, generated schema bundle, server request method set, `gpt-6.3-astra`, OpenAI provider, and Medium reasoning in `codex_discord_bridge/codex_pins.json`. An unreviewed update makes preflight fail closed until re-pinned with `scripts/repin_codex.py`.
 
 ## Should I always install the newest Codex CLI?
 
@@ -201,7 +201,7 @@ The compatibility setting selects Disco Party's custom `discoparty-workspace-onl
 
 It can still run permitted commands and modify or delete files inside that workspace. Keep those files under version control with recoverable backups.
 
-Workspace-write mode also disables project config layers, MCP servers, apps, web search, Browser, Computer Use, plugins, every unreviewed hook, image generation, multi-agent, local automation, skill search, and skill dependency installation. It retains only Disco Party's exact canonical Vault security, em dash, and deny-only outbound hooks plus the bound ELI5, VinayTalks, triage, and skill-finder closures. A disabled project layer may appear only for a canonical `.codex` ancestor inside the untrusted Git root. Exact layer-order checks reject active project, managed, MDM, enterprise, legacy, packaged, duplicate, reordered, or unknown configuration sources. Live checks also reject shell environment injection, an unexpected skill, hook, or MCP server, and any weakened effective permission profile or sandbox. App Server still needs its own network connection to OpenAI for model execution.
+Workspace-write mode also disables project config layers, MCP servers, apps, web search, Browser, Computer Use, plugins, every unreviewed hook, image generation, multi-agent, local automation, skill search, and skill dependency installation. It retains only Disco Party's exact canonical Vault security, em dash, and deny-only outbound hooks plus the bound ELI5, Web Artifact, triage, and skill-finder closures. A disabled project layer may appear only for a canonical `.codex` ancestor inside the untrusted Git root. Exact layer-order checks reject active project, managed, MDM, enterprise, legacy, packaged, duplicate, reordered, or unknown configuration sources. Live checks also reject shell environment injection, an unexpected skill, hook, or MCP server, and any weakened effective permission profile or sandbox. App Server still needs its own network connection to OpenAI for model execution.
 
 OpenAI's upstream model is described in [Agent approvals and security](https://learn.chatgpt.com/docs/permissions).
 

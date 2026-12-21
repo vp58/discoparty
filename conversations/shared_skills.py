@@ -13,7 +13,7 @@ from typing import Any
 MAX_SETTINGS_BYTES = 1024 * 1024
 REQUIRED_SKILLS = (
     Path("eli5/SKILL.md"),
-    Path("marketing/websites/vinaytalks/SKILL.md"),
+    Path("publishing/web-artifact/SKILL.md"),
 )
 
 

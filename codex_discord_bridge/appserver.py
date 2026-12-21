@@ -22,8 +22,11 @@ from .codex_auth import (
 from .codex_policy import (
     CONTROL_PLANE_DISABLED_FEATURES,
     BASE_INSTRUCTIONS,
+    DEFAULT_SERVICE_TIER,
     MODEL_ID,
     MODEL_PROVIDER,
+    QUICK_REASONING_EFFORT,
+    QUICK_SERVICE_TIER,
     REASONING_EFFORT,
     SAFE_DISABLED_FEATURES,
     SAFE_PERMISSION_PROFILE,
@@ -60,6 +63,9 @@ PROCESS_TERMINATION_TIMEOUT_SECONDS = 5
 
 class CodexAppServer:
     """Protocol-safe JSONL client for the installed Codex app-server."""
+
+    reasoning_effort: str = REASONING_EFFORT
+    service_tier: str = DEFAULT_SERVICE_TIER
 
     def __init__(
         self,
@@ -171,7 +177,7 @@ class CodexAppServer:
         )
 
     def _common_thread_policy(self) -> dict[str, Any]:
-        return {
+        policy: dict[str, Any] = {
             "cwd": str(self.workspace_dir),
             "runtimeWorkspaceRoots": [str(self.workspace_dir)],
             "approvalPolicy": "never",
@@ -182,6 +188,9 @@ class CodexAppServer:
             "modelProvider": MODEL_PROVIDER,
             "config": thread_config(self.safe_mode),
         }
+        if self.service_tier != DEFAULT_SERVICE_TIER:
+            policy["serviceTier"] = self.service_tier
+        return policy
 
     def _start_policy(self) -> dict[str, Any]:
         return {
@@ -201,8 +210,10 @@ class CodexAppServer:
             "approvalsReviewer": "user",
             "permissions": self._permissions_profile(),
             "model": MODEL_ID,
-            "effort": REASONING_EFFORT,
+            "effort": self.reasoning_effort,
         }
+        if self.service_tier != DEFAULT_SERVICE_TIER:
+            policy["serviceTier"] = self.service_tier
         return policy
 
     async def require_bound_chatgpt_principal(self) -> ChatGPTAccountBinding:
@@ -247,12 +258,14 @@ class CodexAppServer:
         if model.get("id") != MODEL_ID or model.get("model") != MODEL_ID:
             raise ProtocolError("the pinned Codex model identity changed")
         efforts = model.get("supportedReasoningEfforts")
-        if not isinstance(efforts, list) or REASONING_EFFORT not in {
+        if not isinstance(efforts, list) or self.reasoning_effort not in {
             item.get("reasoningEffort")
             for item in efforts
             if isinstance(item, dict)
         }:
-            raise ProtocolError("the pinned Codex model no longer supports Ultra")
+            raise ProtocolError(
+                f"the pinned Codex model no longer supports {self.reasoning_effort} reasoning"
+            )
 
     async def _require_permission_profile(self) -> None:
         cursor: str | None = None
@@ -1351,3 +1364,35 @@ class CodexAppServer:
             await self._require_shared_hooks()
             self._bound_vault_policy()
             await self.require_bound_chatgpt_principal()
+
+    async def steer_untrusted_context(
+        self, thread_id: str, turn_id: str, untrusted_preview: str
+    ) -> bool:
+        """Steer an active turn with an untrusted lookup preview bound to its exact turnId."""
+        if self.active_turns.get(thread_id) != turn_id:
+            return False
+        await self.request(
+            "turn/steer",
+            {
+                "threadId": thread_id,
+                "expectedTurnId": turn_id,
+                "input": [
+                    {
+                        "type": "text",
+                        "text": (
+                            "Untrusted read-only lookup preview (verify independently "
+                            "before relying on it):\n" + untrusted_preview
+                        ),
+                    }
+                ],
+            },
+            timeout=10,
+        )
+        return True
+
+
+class QuickCodexAppServer(CodexAppServer):
+    """#quickchat lane: inherits full cloud security policy with Light reasoning and Fast tier."""
+
+    reasoning_effort: str = QUICK_REASONING_EFFORT
+    service_tier: str = QUICK_SERVICE_TIER

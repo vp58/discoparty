@@ -63,7 +63,7 @@ Separate Keychain account names do not prove the underlying token values differ.
 ## Claude legacy takeover boundary
 
 `install.sh --take-over-legacy` is the only supported path from the reviewed
-`com.thesystem` Claude orchestrator to Disco Party. It is fail closed and does
+`com.example.legacy` Claude orchestrator to Disco Party. It is fail closed and does
 not run in scratch mode. It requires both an exact maintenance phrase and a
 second acknowledgment bound to the exact counts of `claimed` rows without a
 new operation ledger and `dispatched` rows. A SHA-256 digest covers every full
@@ -199,7 +199,7 @@ This compatibility setting selects Disco Party's custom `discoparty-workspace-on
 
 Codex can still execute permitted commands and read, create, modify, or delete content inside that workspace. A successful prompt injection can damage the workspace even when the separated control plane remains outside its filesystem authority. Keep the directory narrow, version controlled, and backed up.
 
-Safe mode also disables project config layers, MCP servers, apps, web search, Browser, Computer Use, plugins, every unreviewed hook, image generation, multi-agent, local automation, skill search, skill dependency installation, and every skill except the exact canonical `skill-finder`, `eli5`, `marketing/websites/vinaytalks`, and `triage` closures. It enables only the isolated canonical Vault security, em dash, and deny-only outbound hooks. `thread/start` sends `dynamicTools: []`. Empty `environments` and `selectedCapabilityRoots` fields are intentionally omitted because they break Codex CLI `0.151.0` runtime-root resolution. Preflight and each thread start or resume require the reviewed session-flags layer, optional disabled project layers from canonical `.codex` ancestors inside the untrusted Git root, the exact isolated user layer, and an empty system layer in that order. They reject any active project, MDM, enterprise, legacy managed, packaged, duplicate, reordered, or unknown layer, any shell environment injection, any unexpected skill, hook, or MCP server, any App Server instruction source, or a weakened effective policy.
+Safe mode also disables project config layers, MCP servers, apps, web search, Browser, Computer Use, plugins, every unreviewed hook, image generation, multi-agent, local automation, skill search, skill dependency installation, and every skill except the exact canonical `skill-finder`, `eli5`, `publishing/web-artifact`, and `triage` closures. It enables only the isolated canonical Vault security, em dash, and deny-only outbound hooks. `thread/start` sends `dynamicTools: []`. Empty `environments` and `selectedCapabilityRoots` fields are intentionally omitted because they break Codex CLI `0.151.0` runtime-root resolution. Preflight and each thread start or resume require the reviewed session-flags layer, optional disabled project layers from canonical `.codex` ancestors inside the untrusted Git root, the exact isolated user layer, and an empty system layer in that order. They reject any active project, MDM, enterprise, legacy managed, packaged, duplicate, reordered, or unknown layer, any shell environment injection, any unexpected skill, hook, or MCP server, any App Server instruction source, or a weakened effective policy.
 
 This does not make the whole App Server process offline. It still contacts OpenAI for model execution. It constrains agent tools and rejects the capability surfaces above. Use the smallest useful working directory and treat workspace files explicitly read during a task as untrusted input.
 
@@ -244,13 +244,13 @@ Disco Party opts in to the experimental surface and compensates with these check
 
 1. Require ChatGPT authentication.
 2. After initialization, require App Server `account/read` to identify a `chatgpt` account.
-3. Require exact Codex CLI `0.153.4`.
+3. Require exact Codex CLI `0.179.0` (pinned in `codex_discord_bridge/codex_pins.json`).
 4. Resolve the launcher and require its reviewed path and SHA-256 hash.
 5. Require the reviewed Apple Silicon native binary path and SHA-256 hash on the exact Apple M5 Max install path.
 6. Generate the full official experimental JSON schema bundle from the installed CLI.
 7. Require the reviewed schema bundle hash.
 8. Require the exact reviewed set of server-to-client request methods.
-9. Require model `gpt-5.6-sol`, provider `openai`, Ultra reasoning, and no provider-model fallback.
+9. Require model `gpt-6.3-astra`, provider `openai`, Medium reasoning (Light reasoning on Fast tier for `#quickchat`), and no provider-model fallback.
 10. Start with `--strict-config`.
 
 Every recognized server request has an explicit response. Command and file approvals are declined, legacy approvals are aborted, permission requests grant no permissions, user-input prompts receive no answers, MCP elicitations are declined, and unsupported tool calls fail. An unknown request returns a protocol error and ends the App Server session.
@@ -259,7 +259,7 @@ This design favors service interruption over silently accepting a new authority 
 
 The isolated mode `0600` config is the only user layer App Server may report. The complete allowed topology is the exact reviewed session-flags layer, zero or more disabled project layers from canonical `.codex` ancestors inside the untrusted Git root, that isolated user layer, and an empty `/etc/codex/config.toml` system layer. All other source types and active project layers block the session. Both modes require an inert shell environment policy, the exact expanded workspace profile definition, `instructionSources: []`, no administrator configuration requirements, no MCP server, and exactly four enabled skills at the canonical Vault paths. Safe mode additionally requires the complete disabled feature set and root-deny, network-off sandbox. Full mode requires the official danger profile but still disables `multi_agent` and `skill_search`; the bridge cannot attest descendant lifecycle or hook events. An unexpected layer, administrator requirement, model, provider, effort, profile, sandbox result, instruction source, skill, or MCP surface blocks the session.
 
-The Vault is the single maintained source for the four bound skills. Disco Party creates exactly four absolute links in the isolated `CODEX_HOME/skills`, rejects any extra entry or redirected link, hashes every regular file in each closure, and binds names, paths, file hashes, and the closure manifest to durable policy. It rechecks the binding before every turn and immediately after `turn/start`. Skill-finder is injected on every turn; ELI5 requests additionally include ELI5 and VinayTalks, asset and artifact requests additionally include VinayTalks, and triage requests additionally include triage. Full mode automatically selects and hashes the canonical Vault `CLAUDE.md` as its external trusted instructions when no separate file is configured. Skill-finder may read the broader live Vault library through full shell access, but those additional files are outside the four-skill manifest and are not sealed or attested by Disco Party.
+The Vault is the single maintained source for the four bound skills. Disco Party creates exactly four absolute links in the isolated `CODEX_HOME/skills`, rejects any extra entry or redirected link, hashes every regular file in each closure, and binds names, paths, file hashes, and the closure manifest to durable policy. It rechecks the binding before every turn and immediately after `turn/start`. Skill-finder is injected on every turn; ELI5 requests additionally include ELI5 and Web Artifact, asset and artifact requests additionally include Web Artifact, and triage requests additionally include triage. Full mode automatically selects and hashes the canonical Vault `CLAUDE.md` as its external trusted instructions when no separate file is configured. Skill-finder may read the broader live Vault library through full shell access, but those additional files are outside the four-skill manifest and are not sealed or attested by Disco Party.
 
 Disco Party also extracts exactly the six canonical P0 sections from the Vault `CLAUDE.md`, writes a private mode `0400` snapshot without maintaining another prose copy, and binds the source path, source hash, snapshot path, snapshot hash, and seal version into Codex durable policy. Descriptor-safe reads reject symlinks, unsafe ancestry, heading drift, reordering, extra P0 headings, or source and snapshot changes. Codex revalidates the seal before and after every turn. Claude validates the same derived seal at launcher startup and appends it to listener and subagent system prompts; because Claude also has broad Vault access, that is drift detection and instruction inheritance rather than an OS boundary.
 
@@ -403,13 +403,13 @@ Before enabling Codex in a real server:
 - [ ] The isolated `state_dir/home/.codex` login reports the intended ChatGPT account, and normal `~/.codex` is not reused.
 - [ ] Preflight requires exact keyring mode, rejects filesystem credential artifacts, and passes the ChatGPT `account/read` binding without logging the email.
 - [ ] `OPENAI_API_KEY` is absent from the service environment.
-- [ ] Codex CLI is exactly `0.151.0`, and preflight reports `gpt-5.6-sol`, OpenAI provider, Ultra reasoning, and the reviewed schema and binary pins.
+- [ ] Codex CLI matches `codex_discord_bridge/codex_pins.json` (`0.179.0`), and preflight reports `gpt-6.3-astra`, OpenAI provider, Medium reasoning, and the reviewed schema and binary pins.
 - [ ] Codex preflight passes without bypasses.
 - [ ] Installer bootstrap produced a fresh readiness marker, and an end-to-end owner message was verified in Discord. A loaded LaunchAgent alone was not treated as readiness.
 - [ ] Preflight verifies `GUILD_TEXT`, non-obfuscated flags, exact bot and application identity, active non-owner membership, no forbidden guild or configured-channel capabilities, and all six required permissions. Public trust keeps `@everyone` View Channel effective; owner-private trust proves the exact private reader topology.
 - [ ] Preflight's guild-channel and active-thread enumeration confirms the bot can View only `#chatgpt`, its exact declared parent category when present, and its active public child threads.
 - [ ] The working directory is the narrowest useful directory and does not overlap repository, config, state, logs, LaunchAgent plist, trusted instruction file, or shared-skill source.
-- [ ] Preflight discovers exactly the canonical skill-finder, ELI5, VinayTalks, and triage paths, and their complete closure hash matches the bound policy.
+- [ ] Preflight discovers exactly the canonical skill-finder, ELI5, Web Artifact, and triage paths, and their complete closure hash matches the bound policy.
 - [ ] The canonical Vault P0 source and private derived snapshot match their bound hashes, with no second prose copy.
 - [ ] The custom `discoparty-workspace-only` profile remains selected, or danger-full-access has the exact acknowledgment, automatic canonical Vault bootstrap, and documented risk acceptance. This sandbox choice is independent of channel trust.
 - [ ] The exact canonical hook definitions and complete script closure match policy, `hooks/list` reports no extra or failed entry, and a supported-tool denial canary passes.

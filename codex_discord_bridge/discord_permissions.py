@@ -374,7 +374,11 @@ async def verify_discord_permissions(
     expected_application_id = _snowflake(
         config.application_id, "configured application_id"
     )
-    expected_channel_id = _snowflake(config.channel_id, "configured channel_id")
+    expected_root_ids = tuple(
+        _snowflake(cid, "configured root channel_id")
+        for cid in config.root_channel_ids()
+    )
+    expected_channel_id = expected_root_ids[0]
     expected_guild_id = _snowflake(config.guild_id, "configured guild_id")
 
     identity = _mapping(
@@ -400,24 +404,28 @@ async def verify_discord_permissions(
         if _snowflake(application_bot.get("id"), "current application bot id") != bot_id:
             raise RuntimeError("Discord application is associated with a different bot")
 
-    channel = _mapping(
-        await request(token, "GET", f"/channels/{expected_channel_id}"),
-        "configured channel",
-    )
-    if _snowflake(channel.get("id"), "channel id") != expected_channel_id:
-        raise RuntimeError("Discord returned a different channel than configured")
-    channel_guild_id = _snowflake(channel.get("guild_id"), "channel guild_id")
-    if channel_guild_id != expected_guild_id:
-        raise RuntimeError("Configured Discord channel belongs to a different guild")
-    if _integer(channel.get("type"), "channel type") != GUILD_TEXT:
-        raise RuntimeError("Configured Discord channel must be a GUILD_TEXT channel")
-    flags = 0 if "flags" not in channel else _integer(channel["flags"], "channel flags")
-    if flags < 0:
-        raise RuntimeError("Discord returned malformed channel flags")
-    if flags & CHANNEL_OBFUSCATED:
-        raise RuntimeError("Configured Discord channel is obfuscated")
-    target_parent_id = _optional_snowflake(channel.get("parent_id"), "channel parent_id")
-    overwrites = _parse_overwrites(channel)
+    root_channels: dict[str, tuple[str | None, list[dict[str, object]]]] = {}
+    for root_id in expected_root_ids:
+        channel = _mapping(
+            await request(token, "GET", f"/channels/{root_id}"),
+            "configured channel",
+        )
+        if _snowflake(channel.get("id"), "channel id") != root_id:
+            raise RuntimeError("Discord returned a different channel than configured")
+        channel_guild_id = _snowflake(channel.get("guild_id"), "channel guild_id")
+        if channel_guild_id != expected_guild_id:
+            raise RuntimeError("Configured Discord channel belongs to a different guild")
+        if _integer(channel.get("type"), "channel type") != GUILD_TEXT:
+            raise RuntimeError("Configured Discord channel must be a GUILD_TEXT channel")
+        flags = 0 if "flags" not in channel else _integer(channel["flags"], "channel flags")
+        if flags < 0:
+            raise RuntimeError("Discord returned malformed channel flags")
+        if flags & CHANNEL_OBFUSCATED:
+            raise RuntimeError("Configured Discord channel is obfuscated")
+        root_parent_id = _optional_snowflake(channel.get("parent_id"), "channel parent_id")
+        root_channels[root_id] = (root_parent_id, _parse_overwrites(channel))
+    target_parent_id, overwrites = root_channels[expected_channel_id]
+    allowed_parent_ids = {p for p, _ in root_channels.values() if p is not None}
 
     guild = _mapping(
         await request(token, "GET", f"/guilds/{expected_guild_id}"),
@@ -427,7 +435,8 @@ async def verify_discord_permissions(
         raise RuntimeError("Discord returned a different guild than configured")
     owner_id = _snowflake(guild.get("owner_id"), "guild owner_id")
     roles = _parse_roles(guild, expected_guild_id)
-    _validate_overwrite_roles(overwrites, roles)
+    for _parent, root_overwrites in root_channels.values():
+        _validate_overwrite_roles(root_overwrites, roles)
 
     member = _mapping(
         await request(
@@ -494,13 +503,15 @@ async def verify_discord_permissions(
             assigned_roles=assigned_roles,
             overwrites=guild_channel_overwrites,
         )
-        if target_parent_id is not None and guild_channel_id == target_parent_id:
+        if guild_channel_id in allowed_parent_ids:
             if channel_type != GUILD_CATEGORY:
                 raise RuntimeError(
                     "Configured Discord channel parent must be a GUILD_CATEGORY"
                 )
-            target_parent_seen = True
-        if guild_channel_id == expected_channel_id:
+            if target_parent_id is not None and guild_channel_id == target_parent_id:
+                target_parent_seen = True
+        if guild_channel_id in root_channels:
+            expected_root_parent_id, expected_root_overwrites = root_channels[guild_channel_id]
             if channel_type != GUILD_TEXT:
                 raise RuntimeError(
                     "Configured Discord channel must be a GUILD_TEXT channel"
@@ -509,7 +520,7 @@ async def verify_discord_permissions(
                 guild_channel.get("parent_id"),
                 "configured guild channel parent_id",
             )
-            if inventory_parent_id != target_parent_id:
+            if inventory_parent_id != expected_root_parent_id:
                 raise RuntimeError(
                     "Configured Discord channel parent changed during verification"
                 )
@@ -520,15 +531,19 @@ async def verify_discord_permissions(
             )
             if inventory_flags < 0 or inventory_flags & CHANNEL_OBFUSCATED:
                 raise RuntimeError("Configured Discord channel is obfuscated")
-            inventory_target = guild_channel
-            inventory_target_overwrites = guild_channel_overwrites
+            if guild_channel_overwrites != expected_root_overwrites:
+                raise RuntimeError(
+                    "Configured Discord channel permissions changed during verification"
+                )
+            if guild_channel_id == expected_channel_id:
+                inventory_target = guild_channel
+                inventory_target_overwrites = guild_channel_overwrites
             continue
         if (
             channel_effective & VIEW_CHANNEL
             and not (
                 channel_type == GUILD_CATEGORY
-                and target_parent_id is not None
-                and guild_channel_id == target_parent_id
+                and guild_channel_id in allowed_parent_ids
             )
         ):
             raise RuntimeError(
@@ -570,65 +585,70 @@ async def verify_discord_permissions(
         parent_id = _optional_snowflake(
             thread.get("parent_id"), f"active guild thread {thread_id} parent_id"
         )
-        if thread_type != PUBLIC_THREAD or parent_id != expected_channel_id:
+        if thread_type != PUBLIC_THREAD or parent_id not in root_channels:
             raise RuntimeError(
                 "Dedicated Discord bot can access an unrelated active thread"
             )
 
-    everyone_permissions = _public_everyone_permissions(
-        roles, expected_guild_id, inventory_target_overwrites
-    )
-    if config.channel_trust == "public":
-        if not everyone_permissions & VIEW_CHANNEL:
+    for root_id, (_parent, root_overwrites) in root_channels.items():
+        if root_id == expected_channel_id:
+            target_overwrites = inventory_target_overwrites
+        else:
+            target_overwrites = root_overwrites
+        everyone_permissions = _public_everyone_permissions(
+            roles, expected_guild_id, target_overwrites
+        )
+        if config.channel_trust == "public":
+            if not everyone_permissions & VIEW_CHANNEL:
+                raise RuntimeError(
+                    "Configured public Discord channel is not visible to the @everyone baseline"
+                )
+        elif everyone_permissions & VIEW_CHANNEL:
             raise RuntimeError(
-                "Configured public Discord channel is not visible to the @everyone baseline"
+                "Configured owner_private Discord channel is visible to the @everyone baseline"
             )
-    elif everyone_permissions & VIEW_CHANNEL:
-        raise RuntimeError(
-            "Configured owner_private Discord channel is visible to the @everyone baseline"
-        )
-    public_thread_permissions = [
-        name
-        for name, permission in FORBIDDEN_PUBLIC_MEMBER_THREAD_BITS.items()
-        if everyone_permissions & permission
-    ]
-    if public_thread_permissions:
-        raise RuntimeError(
-            "Public @everyone baseline has forbidden thread permissions: "
-            + ", ".join(public_thread_permissions)
-        )
+        public_thread_permissions = [
+            name
+            for name, permission in FORBIDDEN_PUBLIC_MEMBER_THREAD_BITS.items()
+            if everyone_permissions & permission
+        ]
+        if public_thread_permissions:
+            raise RuntimeError(
+                "Public @everyone baseline has forbidden thread permissions: "
+                + ", ".join(public_thread_permissions)
+            )
 
-    effective = _bot_permissions(
-        bot_id=bot_id,
-        guild_id=expected_guild_id,
-        roles=roles,
-        assigned_roles=assigned_roles,
-        overwrites=inventory_target_overwrites,
-    )
-    forbidden_effective = [
-        name
-        for name, permission in FORBIDDEN_TARGET_PERMISSION_BITS.items()
-        if effective & permission
-    ]
-    if forbidden_effective:
-        raise RuntimeError(
-            "Discord bot has forbidden effective channel permissions: "
-            + ", ".join(forbidden_effective)
+        effective = _bot_permissions(
+            bot_id=bot_id,
+            guild_id=expected_guild_id,
+            roles=roles,
+            assigned_roles=assigned_roles,
+            overwrites=target_overwrites,
         )
-    missing = [
-        name
-        for name, permission in REQUIRED_PERMISSION_BITS.items()
-        if not effective & permission
-    ]
-    if missing:
-        raise RuntimeError(
-            "Discord bot lacks required channel permissions: " + ", ".join(missing)
+        forbidden_effective = [
+            name
+            for name, permission in FORBIDDEN_TARGET_PERMISSION_BITS.items()
+            if effective & permission
+        ]
+        if forbidden_effective:
+            raise RuntimeError(
+                "Discord bot has forbidden effective channel permissions: "
+                + ", ".join(forbidden_effective)
+            )
+        missing = [
+            name
+            for name, permission in REQUIRED_PERMISSION_BITS.items()
+            if not effective & permission
+        ]
+        if missing:
+            raise RuntimeError(
+                "Discord bot lacks required channel permissions: " + ", ".join(missing)
+            )
+        _validate_public_thread_overwrite_topology(
+            overwrites=target_overwrites,
+            guild_id=expected_guild_id,
+            bot_id=bot_id,
         )
-    _validate_public_thread_overwrite_topology(
-        overwrites=inventory_target_overwrites,
-        guild_id=expected_guild_id,
-        bot_id=bot_id,
-    )
 
 
 if sum(REQUIRED_PERMISSION_BITS.values()) != REQUIRED_PERMISSIONS:

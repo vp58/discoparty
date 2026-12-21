@@ -13,7 +13,7 @@ import time
 import uuid
 from pathlib import Path
 
-from .appserver import CodexAppServer
+from .appserver import CodexAppServer, QuickCodexAppServer
 from .config import Config
 from .discord_io import (
     bootstrap_root_cursor,
@@ -165,7 +165,7 @@ def acquire_runtime_lock(path):
 
 def destination_for(config: Config, store: JobStore, event_id: str) -> str | None:
     source_channel_id = store.job_channel_for(event_id)
-    if source_channel_id and source_channel_id != config.channel_id:
+    if source_channel_id and source_channel_id not in config.root_channel_ids():
         return source_channel_id
     return store.discord_thread_for(event_id) or store.thread_for(f"discord:{event_id}")
 
@@ -270,13 +270,22 @@ async def worker(
     vault_policy_seal: VaultPolicySeal | None = None,
     ready_event: asyncio.Event | None = None,
     slot_id: int = 1,
+    *,
+    lane: str = "cloud",
+    wake_event: asyncio.Event | None = None,
+    subscription_admission_check=None,
 ) -> None:
     if slot_id < 1:
         raise ValueError("Codex worker slot IDs start at one")
+    if lane not in {"cloud", "quick"}:
+        raise ValueError(f"unsupported worker lane: {lane}")
     owner = (
-        f"{socket.gethostname()}:{os.getpid()}:slot-{slot_id}:{uuid.uuid4().hex}"
+        f"{socket.gethostname()}:{os.getpid()}:{lane}-slot-{slot_id}:{uuid.uuid4().hex}"
     )
-    work_dir = config.state_dir / "workers" / f"slot-{slot_id}"
+    work_dir = (
+        config.state_dir / "workers" / (f"quick-slot-{slot_id}" if lane == "quick" else f"slot-{slot_id}")
+    )
+    server_cls = QuickCodexAppServer if lane == "quick" else CodexAppServer
     app: CodexAppServer | None = None
 
     try:
@@ -288,7 +297,7 @@ async def worker(
                 await app.close()
                 app = None
             if app is None:
-                app = CodexAppServer(
+                app = server_cls(
                     config.codex_bin,
                     work_dir,
                     workspace_dir=config.working_directory,
@@ -309,15 +318,33 @@ async def worker(
                 await app.start()
                 if ready_event is not None:
                     ready_event.set()
-                log.info("appserver_ready slot=%s", slot_id)
+                log.info("appserver_ready lane=%s slot=%s", lane, slot_id)
             app._bound_vault_policy()
             app._bound_shared_hooks()
             await app.require_bound_chatgpt_principal()
-            job = store.claim(owner)
+            job = store.claim(owner, lane=lane)
             if not job:
-                await asyncio.sleep(0.5)
+                if wake_event is not None:
+                    try:
+                        await asyncio.wait_for(wake_event.wait(), timeout=0.5)
+                        wake_event.clear()
+                    except TimeoutError:
+                        pass
+                else:
+                    await asyncio.sleep(0.5)
                 continue
             event_id, content, generation = job
+            if subscription_admission_check is not None:
+                admitted = await asyncio.to_thread(subscription_admission_check)
+                if not admitted:
+                    store.requeue_pre_dispatch(event_id, owner, generation)
+                    log.warning(
+                        "subscription_admission_denied_requeued event_id=%s lane=%s",
+                        event_id,
+                        lane,
+                    )
+                    await asyncio.sleep(1.0)
+                    continue
             destination_id = destination_for(config, store, event_id)
             lease_task = asyncio.create_task(
                 renew_lease(store, event_id, owner, generation), name=f"lease-{event_id}"
@@ -534,8 +561,14 @@ async def run() -> None:
             except NotImplementedError:
                 pass
         gateway_ready = asyncio.Event()
+        cloud_wake = asyncio.Event()
+        quick_wake = asyncio.Event()
         worker_ready_events = tuple(
             asyncio.Event() for _ in range(config.max_concurrent_workers)
+        )
+        quick_worker_count = min(config.max_concurrent_workers, 4) if config.quick_channel_id else 0
+        quick_ready_events = tuple(
+            asyncio.Event() for _ in range(quick_worker_count)
         )
         gateway_task = asyncio.create_task(
             receive_forever(token, config, store, gateway_ready),
@@ -554,23 +587,45 @@ async def run() -> None:
                     vault_policy_seal,
                     worker_ready_events[slot_id - 1],
                     slot_id,
+                    lane="cloud",
+                    wake_event=cloud_wake,
                 ),
                 name=f"codex-worker-{slot_id}",
             )
             for slot_id in range(1, config.max_concurrent_workers + 1)
         )
+        quick_worker_tasks = tuple(
+            asyncio.create_task(
+                worker(
+                    config,
+                    store,
+                    token,
+                    instructions_sha256,
+                    account_binding,
+                    shared_skills_manifest_sha256,
+                    shared_hooks_manifest_sha256,
+                    vault_policy_seal,
+                    quick_ready_events[slot_id - 1],
+                    slot_id,
+                    lane="quick",
+                    wake_event=quick_wake,
+                ),
+                name=f"codex-quick-worker-{slot_id}",
+            )
+            for slot_id in range(1, quick_worker_count + 1)
+        )
         readiness_task = asyncio.create_task(
             maintain_ready_marker(
                 ready_path,
                 gateway_ready,
-                worker_ready_events,
+                (*worker_ready_events, *quick_ready_events),
                 instance_id,
                 started_at,
             ),
             name="readiness-marker",
         )
         stop_task = asyncio.create_task(stop.wait(), name="shutdown-signal")
-        service_tasks = (gateway_task, *worker_tasks, readiness_task)
+        service_tasks = (gateway_task, *worker_tasks, *quick_worker_tasks, readiness_task)
         await supervise_service_tasks(service_tasks, stop_task)
     finally:
         if ready_path is not None:

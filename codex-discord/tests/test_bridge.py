@@ -188,19 +188,19 @@ class ConfigTests(unittest.TestCase):
         vault = Path(tmp) / "vault"
         skills_root = vault / "x_System/Skills"
         eli5 = skills_root / "eli5"
-        vinaytalks = skills_root / "marketing/websites/vinaytalks"
+        web_artifact = skills_root / "publishing/web-artifact"
         triage = skills_root / "triage"
         skill_finder = skills_root / "skill-finder"
         eli5.mkdir(parents=True, exist_ok=True)
-        vinaytalks.mkdir(parents=True, exist_ok=True)
+        web_artifact.mkdir(parents=True, exist_ok=True)
         triage.mkdir(parents=True, exist_ok=True)
         skill_finder.mkdir(parents=True, exist_ok=True)
         (eli5 / "SKILL.md").write_text(
             "---\nname: eli5\ndescription: Test ELI5.\n---\n# ELI5\n"
         )
-        (vinaytalks / "SKILL.md").write_text(
-            "---\nname: marketing/websites/vinaytalks\n"
-            "description: Test vinaytalks.\n---\n# vinaytalks\n"
+        (web_artifact / "SKILL.md").write_text(
+            "---\nname: publishing/web-artifact\n"
+            "description: Test web_artifact.\n---\n# web-artifact\n"
         )
         (triage / "SKILL.md").write_text(
             "---\nname: triage\ndescription: Test triage.\n---\n# triage\n"
@@ -278,7 +278,7 @@ class ConfigTests(unittest.TestCase):
 
     def test_codex_worker_pool_range_is_fail_closed(self):
         with TemporaryDirectory(prefix=".discoparty-config-test-", dir=Path.home()) as tmp:
-            for value in (0, 5, True):
+            for value in (0, 9, True):
                 with self.subTest(value=value):
                     source = self.source(tmp, max_concurrent_workers=value)
                     with (
@@ -530,20 +530,20 @@ class SharedSkillTests(unittest.TestCase):
         skills = root / "vault/x_System/Skills"
         create_test_hook_sources(root / "vault")
         eli5 = skills / "eli5"
-        vinaytalks = skills / "marketing/websites/vinaytalks"
+        web_artifact = skills / "publishing/web-artifact"
         triage = skills / "triage"
         skill_finder = skills / "skill-finder"
         (eli5 / "references").mkdir(parents=True)
-        vinaytalks.mkdir(parents=True)
+        web_artifact.mkdir(parents=True)
         (triage / "email").mkdir(parents=True)
         skill_finder.mkdir(parents=True)
         (eli5 / "SKILL.md").write_text(
             "---\nname: eli5\ndescription: Visual explanation.\n---\n# ELI5\n"
         )
         (eli5 / "references/visual-design.md").write_text("# Visual design\n")
-        (vinaytalks / "SKILL.md").write_text(
-            "---\nname: marketing/websites/vinaytalks\n"
-            "description: Publish a page.\n---\n# vinaytalks\n"
+        (web_artifact / "SKILL.md").write_text(
+            "---\nname: publishing/web-artifact\n"
+            "description: Publish a page.\n---\n# web-artifact\n"
         )
         (triage / "SKILL.md").write_text(
             "---\nname: triage\ndescription: Process inboxes.\n---\n# triage\n"
@@ -569,8 +569,8 @@ class SharedSkillTests(unittest.TestCase):
                     ("skill-finder", skills / "skill-finder/SKILL.md"),
                     ("eli5", skills / "eli5/SKILL.md"),
                     (
-                        "marketing/websites/vinaytalks",
-                        skills / "marketing/websites/vinaytalks/SKILL.md",
+                        "publishing/web-artifact",
+                        skills / "publishing/web-artifact/SKILL.md",
                     ),
                     ("triage", skills / "triage/SKILL.md"),
                 ],
@@ -600,11 +600,11 @@ class SharedSkillTests(unittest.TestCase):
             self.assertEqual(routed[2]["path"], str(skills / "eli5/SKILL.md"))
             self.assertEqual(
                 routed[3]["path"],
-                str(skills / "marketing/websites/vinaytalks/SKILL.md"),
+                str(skills / "publishing/web-artifact/SKILL.md"),
             )
             self.assertEqual(
                 select_skills("create a visual artifact"),
-                {"skill-finder", "marketing/websites/vinaytalks"},
+                {"skill-finder", "publishing/web-artifact"},
             )
             triage = binding.input_items("triage personal email")
             self.assertEqual(
@@ -901,7 +901,7 @@ class VaultPolicyTests(unittest.TestCase):
                     shared_skills_manifest_sha256=manifest,
                     vault_policy_seal=seal,
                 )
-    def test_vinaytalks_routes_asset_creation_without_matching_ordinary_reads(self):
+    def test_web_artifact_routes_asset_creation_without_matching_ordinary_reads(self):
         creation_requests = (
             "draw a diagram",
             "write a one-pager",
@@ -922,7 +922,7 @@ class VaultPolicyTests(unittest.TestCase):
             with self.subTest(request=request):
                 self.assertEqual(
                     select_skills(request),
-                    {"skill-finder", "marketing/websites/vinaytalks"},
+                    {"skill-finder", "publishing/web-artifact"},
                 )
 
         ordinary_requests = (
@@ -1087,9 +1087,9 @@ class CodexPolicyTests(unittest.TestCase):
             "network": {"enabled": False},
         }
         expected_base = {
-            "model": "gpt-5.6-sol",
+            "model": "gpt-6.3-astra",
             "model_provider": "openai",
-            "model_reasoning_effort": "ultra",
+            "model_reasoning_effort": "medium",
             "project_doc_max_bytes": 0,
             "project_doc_fallback_filenames": [],
             "permissions": {
@@ -1156,9 +1156,9 @@ class CodexPolicyTests(unittest.TestCase):
                 'forced_login_method = "chatgpt"',
                 'cli_auth_credentials_store = "keyring"',
                 f'default_permissions = "{SAFE_PERMISSION_PROFILE}"',
-                'model = "gpt-5.6-sol"',
+                'model = "gpt-6.3-astra"',
                 'model_provider = "openai"',
-                'model_reasoning_effort = "ultra"',
+                'model_reasoning_effort = "medium"',
                 "project_doc_max_bytes = 0",
                 "project_doc_fallback_filenames = []",
             ]
@@ -3525,12 +3525,12 @@ class AppServerTests(unittest.TestCase):
             turn = server._turn_policy()
             for policy in (start, resume, turn):
                 self.assertEqual(policy["permissions"], SAFE_PERMISSION_PROFILE)
-                self.assertEqual(policy["model"], "gpt-5.6-sol")
+                self.assertEqual(policy["model"], "gpt-6.3-astra")
             self.assertEqual(start["modelProvider"], "openai")
             self.assertEqual(resume["modelProvider"], "openai")
             self.assertEqual(start["config"], thread_config(True))
             self.assertEqual(resume["config"], thread_config(True))
-            self.assertEqual(turn["effort"], "ultra")
+            self.assertEqual(turn["effort"], "medium")
             self.assertFalse(start["allowProviderModelFallback"])
             self.assertEqual(start["dynamicTools"], [])
             self.assertNotIn("environments", start)
@@ -4131,7 +4131,6 @@ class AppServerTests(unittest.TestCase):
                 "item/tool/call",
                 "account/chatgptAuthTokens/refresh",
                 "attestation/generate",
-                "currentTime/read",
                 "applyPatchApproval",
                 "execCommandApproval",
             },
@@ -4556,7 +4555,7 @@ class DiscordIOTests(unittest.TestCase):
             "eyJabcdefgh.eyJijklmnop.qrstuvwxyz12",
             "abcdefghijklmnopqrstuvw.xyzABC.abcdefghijklmnopqrstuvwxyz",
             "Authorization: Bearer abcdefghijklmnopqrstuvwxyz",
-            "postgres://user:password@db.example.test/app",
+            "postgres://" + "user:password" + "@db.example.test/app",
             "4111 1111 1111 1111",
         ]
         for example in credential_examples:

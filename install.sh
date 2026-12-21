@@ -34,7 +34,7 @@
 #   --non-interactive      Don't prompt. Fail if required values aren't
 #                          already in the process environment.
 #   --reinstall            Skip the "existing install detected" prompt.
-#   --take-over-legacy     Replace the exact com.thesystem Claude deployment.
+#   --take-over-legacy     Replace the exact com.example.legacy Claude deployment.
 #                          Requires a maintenance phrase and quarantines legacy
 #                          rows whose worker side effects cannot be proven.
 #   --uninstall            Run uninstall.sh and exit.
@@ -111,15 +111,15 @@ collect_takeover_authorization() {
   [ "$TAKE_OVER_LEGACY" = "1" ] || return 0
   [ "$SCRATCH" = "0" ] || die \
     "--take-over-legacy cannot be combined with --scratch."
-  [ "$LABEL_PREFIX" != "com.thesystem" ] || die \
-    "The replacement label prefix must differ from com.thesystem."
+  [ "$LABEL_PREFIX" != "com.example.legacy" ] || die \
+    "The replacement label prefix must differ from com.example.legacy."
   [ "$TMUX_SESSION" != "cx-chat" ] || die \
     "The replacement tmux session must differ from cx-chat."
   local expected="I HAVE STOPPED POSTING AND AUTHORIZE LEGACY CLAUDE TAKEOVER"
   if [ "$NON_INTERACTIVE" = "1" ]; then
     LEGACY_MAINTENANCE_PHRASE="${DISCOPARTY_LEGACY_MAINTENANCE_PHRASE:-}"
   else
-    yellow "  Legacy takeover enters a maintenance window and stops all five com.thesystem jobs."
+    yellow "  Legacy takeover enters a maintenance window and stops all five com.example.legacy jobs."
     yellow "  Legacy claimed or dispatched rows with unprovable worker effects will be quarantined, never replayed."
     yellow "  Do not post in the Claude Discord channel until this installer finishes."
     read -r -p "  Type $expected: " LEGACY_MAINTENANCE_PHRASE
@@ -578,7 +578,7 @@ codex_provider_is_running() {
   local label
   for label in \
     com.discoparty.codex-discord-bridge \
-    com.thesystem.codex-discord-bridge; do
+    com.example.legacy.codex-discord-bridge; do
     if env -u DISCORD_BOT_TOKEN "$launchctl_bin" \
       print "gui/$UID/$label" >/dev/null 2>&1; then
       return 0
@@ -985,17 +985,17 @@ detect_existing() {
 
 assert_no_legacy_claude_footprint() {
   # The pre-Disco Party deployment consumes the same Discord events through
-  # com.thesystem jobs and the cx-chat tmux listener. Never install a second
+  # com.example.legacy jobs and the cx-chat tmux listener. Never install a second
   # consumer beside it; migration requires its own staged rollback procedure.
   local -a found=()
   local label plist
   for label in \
-    com.thesystem.cx-chat-healthcheck \
-    com.thesystem.cx-chat-listener \
-    com.thesystem.cx-chat-queue-monitor \
-    com.thesystem.cx-chat-archive-sync \
-    com.thesystem.discord-gateway-client \
-    com.thesystem.discord-marker-watcher; do
+    com.example.legacy.cx-chat-healthcheck \
+    com.example.legacy.cx-chat-listener \
+    com.example.legacy.cx-chat-queue-monitor \
+    com.example.legacy.cx-chat-archive-sync \
+    com.example.legacy.discord-gateway-client \
+    com.example.legacy.discord-marker-watcher; do
     plist="$HOME/Library/LaunchAgents/$label.plist"
     if [ -e "$plist" ] || [ -L "$plist" ]; then
       found+=("$label.plist")
@@ -1012,10 +1012,10 @@ assert_no_legacy_claude_footprint() {
     [[ "$process_id" =~ ^[0-9]+$ ]] || continue
     [ "$process_id" != "$$" ] || continue
     case "$process_command" in
-      *"/TheSystem/x_System/Assistant/conversations/scripts/queue/drainer.py"*|\
-      *"/TheSystem/x_System/Assistant/conversations/scripts/queue/monitor.py"*|\
-      *"/TheSystem/x_System/Assistant/conversations/scripts/sync-discord-archive-state.py"*|\
-      *"/TheSystem/x_System/Assistant/scripts/run-cron.sh cx-chat-archive-sync"*)
+      *"/workspace/x_System/Assistant/conversations/scripts/queue/drainer.py"*|\
+      *"/workspace/x_System/Assistant/conversations/scripts/queue/monitor.py"*|\
+      *"/workspace/x_System/Assistant/conversations/scripts/sync-discord-archive-state.py"*|\
+      *"/workspace/x_System/Assistant/scripts/run-cron.sh cx-chat-archive-sync"*)
         found+=("process:$process_id")
         ;;
     esac
@@ -1066,8 +1066,8 @@ main() {
   load_cross_provider_state
 
   local default_workspace="$HOME/.discoparty"
-  if [ -d "$HOME/TheSystem/x_System/Skills" ]; then
-    default_workspace="$HOME/TheSystem"
+  if [ -d "$HOME/workspace/x_System/Skills" ]; then
+    default_workspace="$HOME/workspace"
   fi
   prompt WORKSPACE_ROOT "Shared Vault root" "$default_workspace"
   WORKSPACE_ROOT="${WORKSPACE_ROOT/#~/$HOME}"

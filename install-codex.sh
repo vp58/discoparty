@@ -32,13 +32,13 @@ export PATH
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LABEL="com.discoparty.codex-discord-bridge"
-LEGACY_LABEL="com.thesystem.codex-discord-bridge"
+LEGACY_LABEL="com.example.legacy.codex-discord-bridge"
 TMUX_SESSION="discoparty-codex"
 KEYCHAIN_SERVICE="discoparty-secret"
 KEYCHAIN_ACCOUNT="discord-bot-token-codex"
-LEGACY_KEYCHAIN_SERVICE="thesystem-secret"
+LEGACY_KEYCHAIN_SERVICE="legacy-secret"
 LEGACY_KEYCHAIN_ACCOUNT="discord-bot-token-admin"
-EXPECTED_CODEX_VERSION="codex-cli 0.153.4"
+EXPECTED_CODEX_VERSION="codex-cli 0.179.0"
 REVIEWED_NATIVE_CODEX_BIN="/opt/homebrew/lib/node_modules/@openai/codex/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex"
 
 SCRATCH=0
@@ -144,7 +144,7 @@ Options:
                       dedicated Discord token must already be in Keychain.
   --reinstall         Replace an existing Codex provider installation.
   --take-over-legacy  Opt in to replacing the exact validated legacy
-                      com.thesystem Codex bridge. This requires a maintenance
+                      com.example.legacy Codex bridge. This requires a maintenance
                       acknowledgment and a durable root-cursor handoff.
   --import-legacy-token
                       With --take-over-legacy, copy the exact legacy Codex bot
@@ -697,7 +697,7 @@ resolve_settings() {
     die "Codex working directory does not exist: $DISCOPARTY_CODEX_WORKING_DIRECTORY"
   DISCOPARTY_CODEX_WORKING_DIRECTORY="$(cd "$DISCOPARTY_CODEX_WORKING_DIRECTORY" && pwd -P)"
 
-  local default_shared_skills_root="$HOME/TheSystem/x_System/Skills"
+  local default_shared_skills_root="$HOME/workspace/x_System/Skills"
   if [ -f "$CONFIG_PATH" ]; then
     default_shared_skills_root="$("$PYTHON_BIN" - "$CONFIG_PATH" "$HOME" <<'PY'
 import sys
@@ -710,7 +710,7 @@ with config.open("rb") as stream:
     parsed = tomllib.load(stream)
 raw = parsed.get("paths", {}).get("workspace_root")
 if raw is None:
-    print(home / "TheSystem/x_System/Skills")
+    print(home / "workspace/x_System/Skills")
 elif not isinstance(raw, str) or not raw:
     raise SystemExit("paths.workspace_root must be a non-empty path")
 else:
@@ -991,9 +991,9 @@ PY
 }
 
 set_legacy_paths() {
-  LEGACY_REPO_ROOT="$HOME/TheSystem/x_System/Assistant/codex-discord-bridge"
+  LEGACY_REPO_ROOT="$HOME/workspace/x_System/Assistant/codex-discord-bridge"
   LEGACY_PLIST_PATH="$HOME/Library/LaunchAgents/$LEGACY_LABEL.plist"
-  LEGACY_STATE_DIR="$HOME/Library/Application Support/thesystem/codex-discord"
+  LEGACY_STATE_DIR="$HOME/Library/Application Support/legacy-orchestrator/codex-discord"
   LEGACY_DATABASE_PATH="$LEGACY_STATE_DIR/jobs.sqlite3"
   LEGACY_HANDOFF_MARKER="$STATE_DIR/legacy-takeover.json"
 }
@@ -1080,7 +1080,7 @@ expected_arguments = [
     "-m",
     "codex_discord_bridge.main",
 ]
-if data.get("Label") != "com.thesystem.codex-discord-bridge":
+if data.get("Label") != "com.example.legacy.codex-discord-bridge":
     raise SystemExit("legacy LaunchAgent has an unexpected label")
 if data.get("ProgramArguments") != expected_arguments:
     raise SystemExit("legacy LaunchAgent has unexpected ProgramArguments")
@@ -1106,7 +1106,7 @@ if data.get("EnvironmentVariables") != expected_environment:
     raise SystemExit(
         "legacy LaunchAgent environment does not match the reviewed channel-trust deployment"
     )
-expected_logs = home / "Library/Logs/TheSystem"
+expected_logs = home / "Library/Logs/LegacyOrchestrator"
 if data.get("StandardOutPath") != str(expected_logs / "codex-discord-bridge.stdout.log"):
     raise SystemExit("legacy LaunchAgent has an unexpected stdout path")
 if data.get("StandardErrorPath") != str(expected_logs / "codex-discord-bridge.stderr.log"):
@@ -1298,7 +1298,7 @@ payload = json.loads(marker.read_text())
 if (
     payload.get("version") != 1
     or payload.get("state") != "new_ready"
-    or payload.get("legacy_label") != "com.thesystem.codex-discord-bridge"
+    or payload.get("legacy_label") != "com.example.legacy.codex-discord-bridge"
     or payload.get("replacement_label") != "com.discoparty.codex-discord-bridge"
     or payload.get("root_cursor") != cursor
 ):
@@ -1328,7 +1328,7 @@ migration_root = migration_path.resolve(strict=True)
 if backup.resolve(strict=True).parent != migration_root:
     raise SystemExit("completed legacy takeover backup escaped its migration root")
 database = backup / "jobs.sqlite3"
-plist = backup / "com.thesystem.codex-discord-bridge.plist"
+plist = backup / "com.example.legacy.codex-discord-bridge.plist"
 manifest_path = backup / "manifest.json"
 for path, label in (
     (database, "legacy database backup"),
@@ -1339,7 +1339,7 @@ for path, label in (
 manifest = json.loads(manifest_path.read_text())
 if (
     manifest.get("version") != 1
-    or manifest.get("legacy_label") != "com.thesystem.codex-discord-bridge"
+    or manifest.get("legacy_label") != "com.example.legacy.codex-discord-bridge"
     or manifest.get("root_cursor") != cursor
     or manifest.get("database_sha256") != digest(database)
     or manifest.get("plist_sha256") != digest(plist)
@@ -1847,7 +1847,7 @@ PY
     SKILL_BRIDGE_CREATED=0
     die "Canonical shared Vault skill bridge failed validation."
   fi
-  green "  ELI5 and vinaytalks canonical skill links: OK"
+  green "  ELI5 and web-artifact canonical skill links: OK"
 }
 
 prepare_vault_policy_seal() {
@@ -2167,8 +2167,8 @@ for key in integer_keys:
     value = existing_codex[key]
     if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
         raise SystemExit(f"codex.{key} must be a positive integer")
-    if key == "max_concurrent_workers" and not 1 <= value <= 4:
-        raise SystemExit("codex.max_concurrent_workers must be between 1 and 4")
+    if key == "max_concurrent_workers" and not 1 <= value <= 8:
+        raise SystemExit("codex.max_concurrent_workers must be between 1 and 8")
     block_lines.append(f"{key} = {value}")
 
 block_lines.append("")
@@ -2396,7 +2396,7 @@ if path.exists() or path.is_symlink():
 payload = {
     "version": 1,
     "state": state,
-    "legacy_label": "com.thesystem.codex-discord-bridge",
+    "legacy_label": "com.example.legacy.codex-discord-bridge",
     "replacement_label": "com.discoparty.codex-discord-bridge",
     "root_cursor": sys.argv[3],
     "backup_dir": sys.argv[4] or None,
@@ -2606,7 +2606,7 @@ try:
     os.fsync(database_descriptor)
 finally:
     os.close(database_descriptor)
-plist_copy = root / "com.thesystem.codex-discord-bridge.plist"
+plist_copy = root / "com.example.legacy.codex-discord-bridge.plist"
 with plist_path.open("rb") as source, plist_copy.open("xb") as destination:
     shutil.copyfileobj(source, destination)
     destination.flush()
@@ -2623,7 +2623,7 @@ def digest(path: Path) -> str:
 manifest = {
     "version": 1,
     "created_at": int(time.time()),
-    "legacy_label": "com.thesystem.codex-discord-bridge",
+    "legacy_label": "com.example.legacy.codex-discord-bridge",
     "root_cursor": cursor,
     "database_sha256": digest(database_copy),
     "plist_sha256": digest(plist_copy),
@@ -2744,7 +2744,7 @@ if (
     or payload.get("state") != "cursor_reconciled"
     or payload.get("root_cursor") != cursor
     or payload.get("backup_dir") != backup
-    or payload.get("legacy_label") != "com.thesystem.codex-discord-bridge"
+    or payload.get("legacy_label") != "com.example.legacy.codex-discord-bridge"
 ):
     raise SystemExit("legacy takeover marker does not authorize bootstrap")
 scope = f"policy:{binding}:{channel_id}"

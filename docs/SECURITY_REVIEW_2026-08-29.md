@@ -19,7 +19,7 @@ The design can support the intended topology in two declared authority modes:
 - Codex uses the official App Server in Codex CLI `0.151.0`, `gpt-5.6-sol`, OpenAI provider, Ultra reasoning, and a separate managed ChatGPT login. It refuses API-key mode.
 - Workspace-write uses the reviewed root-denied, agent-network-denied profile. Danger-full-access requires the exact operator acknowledgment and may be paired with either `public` or `owner_private`; execution authority is independent of destination trust.
 - Optional `owner_private` requires a truly private parent channel: `@everyone` View Channel denied, exact member View allows for the configured guild owner and dedicated bridge, no other role or member View allow, and no other effective reader.
-- Skill-finder, ELI5, VinayTalks, and triage come from the same canonical Vault source used by Claude. Full mode also injects the canonical Vault `CLAUDE.md` bootstrap from outside its isolated working directory. No Codex-specific skill or instruction copy is maintained.
+- Skill-finder, ELI5, Web Artifact, and triage come from the same canonical Vault source used by Claude. Full mode also injects the canonical Vault `CLAUDE.md` bootstrap from outside its isolated working directory. No Codex-specific skill or instruction copy is maintained.
 - Codex loads the exact canonical command-safety, written-text, and outbound-deny hooks from the Vault. Disco Party binds their complete file closure and verifies App Server discovery and run events.
 - No Slack, email, or other third-party outbound sender is installed.
 
@@ -116,7 +116,7 @@ Severity reflects the intended full-access, public-channel deployment.
 | High | A Discord review reference could be mistaken for a durable send capability | Fixed in code instructions and docs. The reference is labeled review evidence only. External sends remain disabled without a separate one-time receipt gate. |
 | High | The Claude Gateway sent heartbeats without requiring Discord OP 11 acknowledgment | Fixed. Missing ACK before the next interval aborts the socket and forces reconnect. Normal ACK and missing-ACK behavior have regression tests. |
 | High | Codex workspace selection could overlap the canonical shared-skill source | Fixed. Bidirectional lexical, canonical, and inode overlap is rejected in runtime config and installer validation. Tests cover equal, ancestor, descendant, and macOS alias cases. |
-| High | VinayTalks routing missed several common asset and artifact requests | Fixed. Deterministic routing covers diagrams, images, video, decks, documents, one-pagers, reports, PDFs, presentations, spreadsheets, worksheets, graphics, and sites while ordinary read, explain, review, summarize, and status turns remain text-only. |
+| High | Web Artifact routing missed several common asset and artifact requests | Fixed. Deterministic routing covers diagrams, images, video, decks, documents, one-pagers, reports, PDFs, presentations, spreadsheets, worksheets, graphics, and sites while ordinary read, explain, review, summarize, and status turns remain text-only. |
 | High | A half-completed Claude takeover could lose safe queued work or create dual processing | Fixed with explicit legacy validation, late quiesce, backup, gap reconciliation, listener drain handshake, digest-bound plan, ambiguity quarantine, and rollback fences. Live cutover remains pending. |
 | High | Discord Gateway redirects could expose a bot token | Fixed for Codex and Claude with explicit no-redirect WebSocket clients and trusted Codex resume URL validation. |
 | Critical | The first Claude compatibility design materialized a plaintext plugin `.env` | Fixed before deployment. The launcher now validates private state, reads Keychain only as its final credential step, and replaces itself with the pinned Claude process. The token is never placed in argv or on disk. Stale plugin `.env` files block launch and are removed during controlled install or uninstall. Same-user process-memory and Keychain access remain residual risks. |
@@ -224,7 +224,7 @@ The Vault remains the single source of truth. Claude uses its canonical `.claude
 
 - `skill-finder`
 - `eli5`
-- `marketing/websites/vinaytalks`
+- `publishing/web-artifact`
 - `triage`
 
 Disco Party rejects extra entries, redirected links, symlinked skill content, hardlinked files, unsafe owners or modes, oversized closures, unsupported file types, and unstable descriptor reads. It hashes every regular file in all four closures, binds the manifest to durable policy, requires `skills/list` to return exactly those four canonical paths, revalidates before each turn, and rechecks immediately after `turn/start`.
@@ -234,8 +234,8 @@ The same Vault also supplies the six canonical P0 policy sections. Disco Party l
 Routing behavior is deterministic:
 
 - Every request injects skill-finder so it can search and load the broader canonical Vault library through ordinary full-mode shell and file access.
-- ELI5 requests inject both ELI5 and VinayTalks.
-- Asset and artifact creation injects VinayTalks.
+- ELI5 requests inject both ELI5 and Web Artifact.
+- Asset and artifact creation injects Web Artifact.
 - Triage requests inject triage.
 
 Full mode automatically uses the canonical Vault `CLAUDE.md` as its hash-bound external trusted instruction file when no separate file is configured. Project documents, bundled skills, apps, plugins, ambient MCP servers, skill search, multi-agent, Browser, and Computer Use remain disabled in the unattended bridge. Skill-finder uses the existing canonical Vault through normal full-access file and shell paths instead of those ambient capability surfaces.
@@ -334,7 +334,7 @@ The following evidence was collected on the local audit branch without changing 
 - Codex unit suite: 199 passed, 1 opt-in live canary skipped.
 - Codex installer scratch, reinstall, rollback, and legacy smoke suite: passed.
 - Codex uninstaller suite: passed.
-- Earlier real Codex CLI `0.151.0` App Server probe: canonical ELI5 and VinayTalks paths were discovered and explicit skill items were accepted using ChatGPT subscription authentication. The current four-skill bridge and danger-full-access bootstrap remain live release canaries.
+- Earlier real Codex CLI `0.151.0` App Server probe: canonical ELI5 and Web Artifact paths were discovered and explicit skill items were accepted using ChatGPT subscription authentication. The current four-skill bridge and danger-full-access bootstrap remain live release canaries.
 - Disposable real Codex CLI `0.151.0` `hooks/list` canary: exactly three enabled user hooks with the sealed commands and matchers, no extra hook, and the expected `untrusted` discovery status under the explicit one-invocation trust bypass.
 - Canonical shared-hook guard suite: 5 passed. Command detector suite: 16 passed.
 - Claude Gateway suite after heartbeat, redirect, and permission fixes: 179 passed.
@@ -345,7 +345,7 @@ The following evidence was collected on the local audit branch without changing 
 - Secret scan: three signatures were triaged to a token variable passed into a function, an import beside token-handling code, and an intentionally seeded AWS-shaped test value. No verified production secret was found.
 - Static review: no high-severity Bandit finding; medium findings were inspected, with redirect handling producing the real remediation above.
 - Independent read-only hook and full-access review confirmed the restricted design, sealed interpreter paths, and exact real-CLI hook discovery. The follow-up owner-parity review enabled full mode behind the exact acknowledgment while separating destination trust from execution authority. Same-user tampering and upstream hook failure remain documented accepted risks for that mode.
-- VinayTalks page build: 43 pages built successfully.
+- Web Artifact page build: 43 pages built successfully.
 - ELI5 page browser QA: desktop and mobile layouts, no horizontal overflow, research disclosure behavior, and console cleanliness checked locally.
 
 These are local audit results. Live authentication, Discord permission, service readiness, concurrency, and message-path canaries remain explicit release gates.

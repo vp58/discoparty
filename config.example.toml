@@ -8,8 +8,8 @@
 [paths]
 # Canonical shared Vault root. Claude loads only this root's verified
 # .claude/skills link; conversation state lives in its conversations folder.
-workspace_root = "~/TheSystem"
-conversations_dir = "~/TheSystem/conversations"
+workspace_root = "~/workspace"
+conversations_dir = "~/workspace/conversations"
 # Optional. If unset, each component logs to its own file under the repo.
 # log_file = "~/.discoparty/discoparty.log"
 
@@ -51,8 +51,16 @@ use_dangerously_skip_permissions = false
 [codex]
 enabled = false
 # Separate App Server processes allow independent Discord threads to make
-# progress concurrently. One thread remains strictly ordered. Range: 1..4.
+# progress concurrently. One thread remains strictly ordered. Range: 1..8.
 max_concurrent_workers = 3
+# Optional #quickchat root channel for fast-tier, low-reasoning replies.
+# Must be a distinct numeric channel ID; leave empty to keep inactive.
+# quick_channel_id = "000000000000000000"
+# Optional pluggable read-only two-stage lookup for owner_private #quickchat.
+# Disabled by default; requires an external search binary and workspace folders.
+# quick_lookup_enabled = false
+# quick_lookup_bin = "/opt/homebrew/bin/qmd"
+# quick_lookup_collections = ["docs", "notes"]
 # The dedicated Codex application and bot must belong only to this guild.
 guild_id = "000000000000000000"
 channel_id = "000000000000000000"
@@ -90,12 +98,12 @@ full_computer_access_accepted = false
 
 # One canonical skill source shared with Claude. This must resolve exactly to
 # [paths].workspace_root/x_System/Skills. The installer creates four validated
-# links inside the isolated CODEX_HOME for skill-finder, ELI5, vinaytalks, and
+# links inside the isolated CODEX_HOME for skill-finder, ELI5, web-artifact, and
 # triage. It never copies skill content. Skill-finder is injected on every turn;
 # the other exact canonical skills follow deterministic routing rules. Full
 # mode also uses the canonical Vault CLAUDE.md as its trusted bootstrap when no
 # separate instructions_file is configured.
-shared_skills_root = "~/TheSystem/x_System/Skills"
+shared_skills_root = "~/workspace/x_System/Skills"
 
 # Admission and storage limits. The two rate limits otherwise inherit [runtime].
 max_messages_per_minute = 5

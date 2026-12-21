@@ -74,7 +74,7 @@ The launcher adds only the configured Vault root as an additional skill
 source. It verifies the canonical `.claude/skills` link, blocks enabled plugins
 or extra marketplaces from that root, and keeps ambient user settings disabled.
 Use those shared Vault skills when relevant. In particular, use the `eli5`
-workflow and its `vinaytalks` website workflow for ELI5 explanations and
+workflow and its `web-artifact` website workflow for ELI5 explanations and
 artifacts, as those shared skill files direct. Do not create a private Claude
 copy of a Vault skill.
 
@@ -125,6 +125,10 @@ Messages are FREQUENTLY dictated via voice transcription. Expect transcription e
 When a message is confusing, ambiguous, or a token does not fit the context, BEFORE acting or asking, consider that it may be a mis-transcription and reinterpret by phonetic sound or near-homophones. Prefer the interpretation that fits the active thread context. If still ambiguous after that, ask a brief clarifying question rather than guessing wrong.
 
 This rule lives in this file (rather than only in a worker prompt) so the listener never loses it across `/compact` or `/clear`. Pass the same awareness to every worker you spawn.
+
+## Pre-send mid-flight thread check
+
+Immediately before a worker posts its reply to a Discord thread, it must re-fetch the latest 10 messages of that live thread. If the configured owner posted any newer message while the worker was running, read and answer that message too so a mid-flight follow-up is never masked by the reply timestamp. Pass this rule to every worker you spawn.
 
 ## QUEUE-FIRST INTAKE + DRAINER (primary path, read this first)
 

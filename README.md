@@ -17,9 +17,10 @@ Disco Party is an orchestrator for Claude Code and OpenAI Codex. It receives req
 
 - Remote access to agents running on your Mac or local repository from your phone or another computer.
 - Claude Code and Codex through the subscriptions you already pay for. The Codex path uses OpenAI's official ChatGPT sign-in and App Server, with no manually supplied OpenAI API key.
-- One durable Discord thread per task, so every request, follow-up, status update, and result stays together.
-- Local memory that survives a dropped Discord connection, restarted worker, or resumed conversation.
-- Parallel work without freezing the front door. The orchestrator remains available while independent tasks run.
+- Optional `#quickchat` fast lane running on the Fast tier with Light reasoning, overlapped thread setup, event-driven worker wake-up, and optional pluggable read-only lookup previews.
+- Mobile-first Discord formatting that automatically converts Markdown tables into phone-readable bullet lists while preserving code fences, links, and inline code.
+- One durable Discord thread per task, with Thread Guard drop recovery, anti-cron-masking filters, pre-send mid-flight thread checks, and bot-thread sidebar auto-membership.
+- Parallel work without freezing the front door (up to 8 concurrent Codex workers plus headless multi-subscription Claude dispatch).
 - A shared workspace that lets Claude and Codex pick up artifacts from each other without pretending their private model sessions are one conversation.
 
 ## What an orchestrator actually does
@@ -121,7 +122,7 @@ The current Codex installer intentionally requires an Apple M5 Max. It pins the 
 
 The installer creates a second Discord bot and channel, installs the `com.discoparty.codex-discord-bridge` LaunchAgent, and opens an isolated official ChatGPT browser sign-in. The service then runs headlessly. You do not need to leave a Codex terminal open.
 
-Read the [setup guide](docs/SETUP.md) before enabling Codex. OpenAI documents the upstream pieces in [Codex authentication](https://learn.chatgpt.com/docs/auth), [Codex App Server](https://learn.chatgpt.com/docs/app-server), and the [`gpt-5.6-sol` model page](https://developers.openai.com/api/docs/models/gpt-5.6-sol).
+Read the [setup guide](docs/SETUP.md) before enabling Codex. OpenAI documents the upstream pieces in [Codex authentication](https://learn.chatgpt.com/docs/auth) and [Codex App Server](https://learn.chatgpt.com/docs/app-server).
 
 ## First test
 
@@ -140,6 +141,26 @@ A successful run has four visible proofs in Discord:
 
 For Claude, attach to the real interactive listener with `tmux attach -t discoparty-chat`. For Codex, `tmux attach -t discoparty-codex` opens a read-only monitor. Closing the Codex monitor does not stop the LaunchAgent.
 
+## Quick Chat, mobile formatting, and Thread Guard
+
+- **Optional `#quickchat` lane:** Set `quick_channel_id` in `config.toml` to run a dedicated fast lane on the priority service tier with low reasoning effort, overlapped reaction and thread lookup, and event-driven worker wake-up. An opt-in, read-only two-stage lookup (`quick_lookup_enabled`) can return grounded exact-span previews from configured workspace folders while the full agent runs independently.
+- **Mobile-first presentation:** `codex_discord_bridge/mobile.py` converts Markdown pipe tables into bold bullet lists before Discord delivery while keeping fenced code blocks and inline code intact.
+- **Self-service Codex CLI re-pinning:** Pins live in `codex_discord_bridge/codex_pins.json`. After upgrading Codex CLI, run `python3 scripts/repin_codex.py --check` (or without `--check` to write) to recompute binary and schema hashes; it fails closed with exit 2 if any server or required client protocol method changed.
+- **Headless multi-subscription Claude dispatch and Thread Guard:** `conversations/dispatch_headless.py` launches detached `claude -p` workers across your `subscription_router/` chain with per-thread serialization, 5-minute replace protection, and process-group stop. `conversations/thread_guard.py` sweeps active and recently archived threads across a rolling 72-hour window, recovers multi-message drops and error stubs, ignores configured automated cron broadcasts so scheduled posts never mask human questions, and supports pre-send mid-flight thread checks.
+
+## Multi-subscription routing
+
+Most people who run agents all day hold more than one subscription: a personal Claude login, a work Claude seat, a ChatGPT plan for Codex, maybe Cursor or Google Antigravity. The optional [subscription router](docs/SUBSCRIPTION_ROUTER.md) spreads headless work across all of them instead of draining one login and stalling.
+
+- **Lanes:** each kind of task (`claude`, `cron`, `sends`, `coding`, `research`, `planning`) has an ordered chain of accounts in `subscription_router/accounts.toml`.
+- **Filters:** the router drops accounts that are disabled, out of scope (a personal task never reaches a company-only seat), missing a capability such as `browser`, signed out, or cooling.
+- **Hook tier:** sends, workspace writes and credential work stay on tier "A" accounts that carry your full hook layer, whatever the lane says.
+- **Failover and learning:** a provider's limit message becomes a cooldown until its stated reset time, and the next account runs the same prompt. A plan or policy block rests that account for a week.
+- **Audit:** every route and run is logged with the account and the model that served it. `probe` reports sign-in state, cooldowns and per-model run counts, and exits non-zero when a login lapses or no Claude account has headroom.
+- **Rollback:** `DISCOPARTY_ROUTER_DISABLE=1` or `enabled = false` returns every caller to the single default login.
+
+The router never reads tokens and never starts a login. A Claude profile counts as signed in when its profile file names an account.
+
 ## Security posture
 
 Disco Party connects untrusted internet messages to agents that can touch a real computer. The security model starts there.
@@ -154,14 +175,14 @@ Before installation, read the [security model](docs/SECURITY.md), [security boar
 
 Disco Party began as a private Claude orchestrator that has run unattended since May 21, 2026. The public Claude installation path followed on May 23, 2026. The M5 Max Codex bridge has passed its live Discord acceptance flow, installer and uninstaller smoke tests, and the repository test suite across Python 3.11, 3.12, and 3.13 in GitHub Actions.
 
-The project is still pre-release. The Codex integration uses an official OpenAI interface that OpenAI currently marks [experimental](https://developers.openai.com/codex/cli/reference). Disco Party therefore pins the reviewed Codex CLI `0.153.4`, `gpt-5.6-sol`, OpenAI provider, Ultra reasoning, native binary hashes, schema bundle, and request set. A newer CLI is rejected until those surfaces are reviewed and the live acceptance flow passes again.
+The project is still pre-release. The Codex integration uses an official OpenAI interface that OpenAI currently marks [experimental](https://developers.openai.com/codex/cli/reference). Disco Party therefore pins the reviewed Codex CLI `0.179.0`, `gpt-6.3-astra`, OpenAI provider, Medium reasoning (and Light reasoning on Fast tier for `#quickchat`), native binary hashes, schema bundle, and request set in `codex_discord_bridge/codex_pins.json`. A newer CLI is rejected until those surfaces are reviewed and re-pinned with `scripts/repin_codex.py`.
 
 ## Current platform support
 
 | Provider | Supported host | Service model | Current status |
 | --- | --- | --- | --- |
 | Claude Code | macOS installer; Linux service templates are included | Interactive listener plus background Agent workers | Original and longest-running path |
-| Codex | Exact Apple M5 Max on macOS 26.6.2, arm64 | Headless LaunchAgent plus three App Server workers by default | Opt-in, reviewed, pre-release |
+| Codex | Exact Apple M5 Max on macOS 26.6.2, arm64 | Headless LaunchAgent plus up to 8 App Server workers (3 default) and optional `#quickchat` lane | Opt-in, reviewed, pre-release |
 
 ## Project map
 
@@ -170,6 +191,7 @@ The project is still pre-release. The Codex integration uses an official OpenAI 
 - [Security](docs/SECURITY.md): threat model, trust boundaries, sandboxing, approvals, output controls, and limitations.
 - [Security board review](docs/SECURITY_REVIEW_2026-08-29.md): findings, verification evidence, accepted risks, and release gates.
 - [Implementation inventory](docs/IMPLEMENTATION_INVENTORY_2026-08-29.md): exact implementation surface and rationale.
+- [Subscription router](docs/SUBSCRIPTION_ROUTER.md): spread headless work across several AI subscriptions with scope, capability and hook-tier filters, limit learning and failover.
 - [FAQ](docs/FAQ.md): plain-language and technical answers about both providers.
 - [Contributing](CONTRIBUTING.md): issue flow, pull requests, and code style.
 

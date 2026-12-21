@@ -37,7 +37,7 @@ A Discord channel can remain public to server members. Public controls who can r
 ### Codex provider
 
 - The reviewed Apple M5 Max host. The provider installer checks the exact reported chip and refuses other models.
-- Official OpenAI Codex CLI `0.153.4` installed through the reviewed `/opt/homebrew` npm package layout
+- Official OpenAI Codex CLI `0.179.0` installed through the reviewed `/opt/homebrew` npm package layout
 - Access to the intended ChatGPT subscription for a separate browser sign-in during installation
 - A second Discord application and bot for Codex
 - The Codex application and bot are dedicated to this integration, and the bot belongs only to the configured Discord server
@@ -45,7 +45,7 @@ A Discord channel can remain public to server members. Public controls who can r
 - An existing Codex working directory that does not overlap the Disco Party repository, config, state, logs, LaunchAgent plist, trusted instruction file, or canonical Vault policy, hook, and shared-skill sources
 - Your Discord guild ID, owner user ID, Codex channel ID, Codex bot user ID, and Codex application ID
 
-OpenAI documents both ChatGPT subscription and API-key sign-in for Codex. Disco Party deliberately supports only the ChatGPT path. See the official [OpenAI authentication documentation](https://learn.chatgpt.com/docs/auth), [Codex App Server documentation](https://learn.chatgpt.com/docs/app-server), and [`gpt-5.6-sol` model page](https://developers.openai.com/api/docs/models/gpt-5.6-sol).
+OpenAI documents both ChatGPT subscription and API-key sign-in for Codex. Disco Party deliberately supports only the ChatGPT path. See the official [OpenAI authentication documentation](https://learn.chatgpt.com/docs/auth) and [Codex App Server documentation](https://learn.chatgpt.com/docs/app-server).
 
 ## 1. Create the Discord applications
 
@@ -121,7 +121,7 @@ The Codex provider is disabled unless you configure and install it separately.
 
 ### Take over the reviewed legacy Claude orchestrator
 
-An ordinary Claude install refuses to run beside the older `com.thesystem`
+An ordinary Claude install refuses to run beside the older `com.example.legacy`
 jobs or the `cx-chat` tmux listener. Use the takeover path only for the exact
 legacy deployment and only during a Discord maintenance window:
 
@@ -158,7 +158,7 @@ After both acknowledgments, the installer performs this sequence:
 1. Validate the exact five legacy labels, their private plists, the one-pane
    `cx-chat` listener, its reviewed Claude command, workspace, process group,
    and descendant tree.
-2. Stop `com.thesystem.cx-chat-healthcheck` first, then stop legacy Gateway,
+2. Stop `com.example.legacy.cx-chat-healthcheck` first, then stop legacy Gateway,
    marker, queue-monitor, and archive-sync jobs. Stop the exact tmux process
    group and prove every known legacy process is gone.
 3. Preserve `x_System/Assistant/conversations` as the configured conversation
@@ -232,11 +232,11 @@ Confirm the reviewed CLI before running the installer:
 codex --version
 ```
 
-It must report `codex-cli 0.153.4`. Disco Party verifies the npm launcher path and hash, then executes the reviewed native arm64 binary directly. An unreviewed launcher, binary, version, schema, or App Server request set blocks installation.
+It must report `codex-cli 0.179.0`. Disco Party verifies the npm launcher path and hash against `codex_discord_bridge/codex_pins.json`, then executes the reviewed native arm64 binary directly. An unreviewed launcher, binary, version, schema, or App Server request set blocks installation until re-pinned with `scripts/repin_codex.py`.
 
 Do not rely on a normal `~/.codex` login for this service. The installer retains the real canonical macOS `HOME` so the official keyring backend can use the default Keychain. It creates a mode `0700` `CODEX_HOME` at `state_dir/home/.codex` with a mode `0600` reviewed config. If that isolated scope is not authenticated, the installer launches the official browser flow and requires **Sign in with ChatGPT**. In non-interactive mode, run the exact isolated login command printed by the installer, then retry.
 
-The isolated config forces ChatGPT login, requires exact macOS Keychain credential storage, disables filesystem secret storage, pins `gpt-5.6-sol` with the OpenAI provider and Ultra reasoning, disables model fallback, and refuses `OPENAI_API_KEY`. Normal `~/.codex/config.toml`, credentials, MCP servers, and plugins are not loaded. Disco Party rejects `auth.json` and related filesystem credential artifacts throughout startup and turn execution. It requires official `codex login status` plus App Server `account/read`, hashes the returned nonsecret email and plan facts without logging the email, and binds that digest into durable policy state. The official Codex client, Keychain, and OpenAI service remain responsible for credential storage and upstream authentication.
+The isolated config forces ChatGPT login, requires exact macOS Keychain credential storage, disables filesystem secret storage, pins `gpt-6.3-astra` with the OpenAI provider and Medium reasoning (and Light reasoning on Fast tier for `#quickchat`), disables model fallback, and refuses `OPENAI_API_KEY`. Normal `~/.codex/config.toml`, credentials, MCP servers, and plugins are not loaded. Disco Party rejects `auth.json` and related filesystem credential artifacts throughout startup and turn execution. It requires official `codex login status` plus App Server `account/read`, hashes the returned nonsecret email and plan facts without logging the email, and binds that digest into durable policy state. The official Codex client, Keychain, and OpenAI service remain responsible for credential storage and upstream authentication.
 
 The isolated `CODEX_HOME` is still part of the same macOS account. The default remains the reviewed restricted workspace profile. `danger-full-access` exposes same-user files, Keychain queries, processes, and command-network destinations. Disco Party accepts it only after the exact operator acknowledgment described below. This execution choice is independent of whether the Discord destination is `public` or `owner_private`.
 
@@ -292,9 +292,9 @@ The installer creates the `com.discoparty.codex-discord-bridge` LaunchAgent. The
 
 ### Take over the reviewed legacy Codex bridge
 
-`install-codex.sh` detects the earlier `com.thesystem.codex-discord-bridge` label and its plist at `~/Library/LaunchAgents/com.thesystem.codex-discord-bridge.plist`. An ordinary installation stops before staging when either legacy footprint exists. It also refuses a takeover when both the legacy and Disco Party provider footprints exist. This prevents two Codex bots from reading the same channel during an accidental parallel install.
+`install-codex.sh` detects the earlier `com.example.legacy.codex-discord-bridge` label and its plist at `~/Library/LaunchAgents/com.example.legacy.codex-discord-bridge.plist`. An ordinary installation stops before staging when either legacy footprint exists. It also refuses a takeover when both the legacy and Disco Party provider footprints exist. This prevents two Codex bots from reading the same channel during an accidental parallel install.
 
-The migration path is deliberately narrow. It accepts only the reviewed legacy repository at `~/TheSystem/x_System/Assistant/codex-discord-bridge`, exact Python module launch arguments, Discord identity and workspace fields matching the new install inputs, and `CODEX_DISCORD_CHANNEL_TRUST=public`. It also requires a private current-user-owned legacy plist and SQLite ledger, compatible tables, one valid root-channel cursor, and no foreign guild or author binding. Resolve any validation error in the old deployment and verify it again before attempting takeover. Do not weaken the validator or rename an unrelated service to make it pass.
+The migration path is deliberately narrow. It accepts only the reviewed legacy repository at `~/workspace/x_System/Assistant/codex-discord-bridge`, exact Python module launch arguments, Discord identity and workspace fields matching the new install inputs, and `CODEX_DISCORD_CHANNEL_TRUST=public`. It also requires a private current-user-owned legacy plist and SQLite ledger, compatible tables, one valid root-channel cursor, and no foreign guild or author binding. Resolve any validation error in the old deployment and verify it again before attempting takeover. Do not weaken the validator or rename an unrelated service to make it pass.
 
 First stage and validate without stopping the old service:
 
@@ -310,7 +310,7 @@ For the real maintenance window, stop posting in `#chatgpt` and every existing l
 bash install-codex.sh --take-over-legacy --import-legacy-token
 ```
 
-`--import-legacy-token` is a separate opt-in. It reads only Keychain service `thesystem-secret`, account `discord-bot-token-admin`, keeps the value in a non-exported shell variable, and writes the new `discoparty-secret/discord-bot-token-codex` item through standard input. The token is not placed in child arguments, the environment, generated files, or logs. If a Disco Party token already exists, the installer snapshots it and restores it on a safe rollback. The legacy Keychain item is retained. You may omit this flag and provide a separate dedicated token instead.
+`--import-legacy-token` is a separate opt-in. It reads only Keychain service `legacy-secret`, account `discord-bot-token-admin`, keeps the value in a non-exported shell variable, and writes the new `discoparty-secret/discord-bot-token-codex` item through standard input. The token is not placed in child arguments, the environment, generated files, or logs. If a Disco Party token already exists, the installer snapshots it and restores it on a safe rollback. The legacy Keychain item is retained. You may omit this flag and provide a separate dedicated token instead.
 
 The old shared Codex login is never imported. Complete the official Sign in with ChatGPT browser flow for Disco Party's isolated `state_dir/home/.codex` before the maintenance boundary. The old service stays live while Disco Party prepares its runtime, isolated login, token, config, provider preflight, and replacement plist.
 
@@ -345,8 +345,8 @@ A successful preflight confirms:
 - the effective credential backend is exactly `keyring`, filesystem secret storage is disabled, and no `auth.json` or sibling credential artifact exists
 - App Server `account/read` reports a ChatGPT account with a nonempty email and supported plan; only a domain-separated digest is retained in policy state
 - `OPENAI_API_KEY` is absent from the service environment
-- Codex CLI `0.153.4`, the launcher, native arm64 binary, generated experimental schema bundle, and server request methods match the reviewed pins
-- App Server reports `gpt-5.6-sol`, provider `openai`, Ultra reasoning, and the requested permission profile without fallback, and reports no administrator configuration requirements
+- Codex CLI `0.179.0`, the launcher, native arm64 binary, generated experimental schema bundle, and server request methods match the reviewed pins in `codex_discord_bridge/codex_pins.json`
+- App Server reports `gpt-6.3-astra`, provider `openai`, Medium reasoning, and the requested permission profile without fallback, and reports no administrator configuration requirements
 - the dedicated Discord token resolves to the exact configured bot and application
 - Discord returns the exact configured guild and a non-obfuscated `GUILD_TEXT` channel
 - the bot is a current, non-pending, non-timed-out, non-owner member whose effective permissions include required mask `0x0000004800010c40`, whose guild roles contain none of the forbidden guild capabilities, and whose configured-channel permissions contain none of the forbidden extra capabilities
@@ -426,7 +426,7 @@ This profile still lets Codex execute permitted commands and modify content insi
 
 Workspace-write mode requires project config layers to remain disabled, all verified Git roots to remain untrusted, App Server instruction sources to be empty, and administrator configuration requirements to be absent. The exact allowed layer order is reviewed session flags, optional disabled project layers from canonical `.codex` ancestors inside the untrusted Git root, the isolated user layer, and an empty `/etc/codex/config.toml` system layer. Active project, MDM, enterprise, legacy managed, packaged, duplicate, reordered, or unknown layers fail. The effective shell environment policy must not inject variables, and the expanded safe permission profile must still deny root reads and network access. Workspace-write mode disables MCP servers, apps, web search, Browser, Computer Use, plugins, every unreviewed hook, image generation, multi-agent, local automation, skill search, skill dependency installation, and every skill except the exact canonical bound Vault closures. It keeps only the exact canonical Vault security, em dash, and deny-only outbound hooks enabled. `thread/start` sends `dynamicTools: []`. It deliberately omits empty `environments` and `selectedCapabilityRoots` fields because those empty fields break Codex CLI `0.151.0` runtime-root resolution.
 
-The installer creates an isolated skill bridge with canonical links for ELI5, VinayTalks, triage, and skill-finder. It never copies skill content. Disco Party hashes those four closures and rechecks them before and immediately after each turn starts. ELI5 requests inject ELI5 and VinayTalks, asset or artifact creation injects VinayTalks, triage requests inject triage, and skill-finder supports general routing. Danger-full-access mode also injects the hash-bound canonical Vault `CLAUDE.md` bootstrap. Skill-finder can read the broader live Vault library through full shell access, but those additional files are not included in the four-skill policy manifest.
+The installer creates an isolated skill bridge with canonical links for ELI5, Web Artifact, triage, and skill-finder. It never copies skill content. Disco Party hashes those four closures and rechecks them before and immediately after each turn starts. ELI5 requests inject ELI5 and Web Artifact, asset or artifact creation injects Web Artifact, triage requests inject triage, and skill-finder supports general routing. Danger-full-access mode also injects the hash-bound canonical Vault `CLAUDE.md` bootstrap. Skill-finder can read the broader live Vault library through full shell access, but those additional files are not included in the four-skill policy manifest.
 
 ### Explicit full computer access
 
@@ -531,7 +531,7 @@ The retained `discord-gateway/marker-watcher.py`, service templates, and `exampl
 
 ## 12. Upgrade the pinned Codex CLI and experimental protocol
 
-The official [Codex App Server documentation](https://learn.chatgpt.com/docs/app-server) explains that generated schemas are specific to the installed Codex version and that some methods and fields require `experimentalApi`. Disco Party opts in because the user has explicitly chosen the provider, then compensates by pinning and fail-closed validation. The reviewed baseline is Codex CLI `0.153.4`, `gpt-5.6-sol`, provider `openai`, and Ultra reasoning.
+The official [Codex App Server documentation](https://learn.chatgpt.com/docs/app-server) explains that generated schemas are specific to the installed Codex version and that some methods and fields require `experimentalApi`. Disco Party opts in because the user has explicitly chosen the provider, then compensates by pinning and fail-closed validation. The reviewed baseline is Codex CLI `0.179.0`, `gpt-6.3-astra`, provider `openai`, and Medium reasoning (Light reasoning on Fast tier for optional `#quickchat`).
 
 Do not point production at a freshly released CLI without review. Use this process:
 

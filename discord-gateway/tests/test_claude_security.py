@@ -531,10 +531,10 @@ class ClaudeLauncherEnvironmentTests(unittest.TestCase):
                 shared_skills.verify(root)
 
             settings.write_text(json.dumps({"enabledPlugins": {"ambient": False}}))
-            websites = skills_root / "marketing" / "websites"
-            redirected = root / "redirected-websites"
-            websites.rename(redirected)
-            websites.symlink_to(redirected, target_is_directory=True)
+            publishing = skills_root / "publishing"
+            redirected = root / "redirected-publishing"
+            publishing.rename(redirected)
+            publishing.symlink_to(redirected, target_is_directory=True)
             with self.assertRaisesRegex(RuntimeError, "safe directory"):
                 shared_skills.verify(root)
 
@@ -615,7 +615,7 @@ class ClaudeLauncherEnvironmentTests(unittest.TestCase):
         self.assertIn("use_dangerously_skip_permissions = true", installer)
         self.assertIn('cx-chat-healthcheck.sh" ||', installer)
         self.assertIn("did not prove exact session and protocol readiness", installer)
-        self.assertIn("com.thesystem.cx-chat-queue-monitor", installer)
+        self.assertIn("com.example.legacy.cx-chat-queue-monitor", installer)
         self.assertIn("install_claude_vault_policy", installer)
         self.assertLess(
             main.index("install_claude_vault_policy"),
@@ -625,7 +625,7 @@ class ClaudeLauncherEnvironmentTests(unittest.TestCase):
             main.index("install_claude_discord_access"),
             main.index("install_claude_vault_policy"),
         )
-        self.assertIn("com.thesystem.cx-chat-archive-sync", installer)
+        self.assertIn("com.example.legacy.cx-chat-archive-sync", installer)
         self.assertIn("queue/drainer.py", installer)
         self.assertIn("sync-discord-archive-state.py", installer)
 

@@ -73,6 +73,10 @@ class CodexConfig:
     max_input_chars: int
     retention_days: int
     max_database_bytes: int
+    quick_channel_id: str | None = None
+    quick_lookup_enabled: bool = False
+    quick_lookup_bin: str = ""
+    quick_lookup_collections: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -223,7 +227,7 @@ def load_config() -> Config:
             "DISCOPARTY_CODEX_MAX_CONCURRENT_WORKERS",
             codex_raw.get("max_concurrent_workers", 3),
             minimum=1,
-            maximum=4,
+            maximum=8,
         )
         codex_max_pending_jobs = _env_int(
             "DISCOPARTY_CODEX_MAX_PENDING_JOBS",
@@ -249,6 +253,26 @@ def load_config() -> Config:
             minimum=1_048_576,
             maximum=4_294_967_296,
         )
+        raw_quick = (
+            os.environ.get("DISCOPARTY_CODEX_QUICK_CHANNEL_ID")
+            or str(codex_raw.get("quick_channel_id") or "")
+        ).strip()
+        codex_quick_channel_id = raw_quick or None
+        codex_quick_lookup_enabled = _env_bool(
+            "DISCOPARTY_CODEX_QUICK_LOOKUP_ENABLED",
+            _toml_bool(codex_raw, "quick_lookup_enabled", False),
+        )
+        codex_quick_lookup_bin = (
+            os.environ.get("DISCOPARTY_CODEX_QUICK_LOOKUP_BIN")
+            or str(codex_raw.get("quick_lookup_bin") or "")
+        ).strip()
+        raw_collections = codex_raw.get("quick_lookup_collections", [])
+        if isinstance(raw_collections, list):
+            codex_quick_lookup_collections = tuple(
+                str(item).strip() for item in raw_collections if str(item).strip()
+            )
+        else:
+            codex_quick_lookup_collections = ()
     else:
         # Claude does not consume any Codex setting. Keep disabled-provider
         # values inert so a stale or future Codex option cannot stop Claude's
@@ -271,6 +295,10 @@ def load_config() -> Config:
         codex_max_input_chars = 12_000
         codex_retention_days = 30
         codex_max_database_bytes = 268_435_456
+        codex_quick_channel_id = None
+        codex_quick_lookup_enabled = False
+        codex_quick_lookup_bin = ""
+        codex_quick_lookup_collections = ()
 
     return Config(
         paths=PathsConfig(
@@ -349,6 +377,10 @@ def load_config() -> Config:
             max_input_chars=codex_max_input_chars,
             retention_days=codex_retention_days,
             max_database_bytes=codex_max_database_bytes,
+            quick_channel_id=codex_quick_channel_id,
+            quick_lookup_enabled=codex_quick_lookup_enabled,
+            quick_lookup_bin=codex_quick_lookup_bin,
+            quick_lookup_collections=codex_quick_lookup_collections,
         ),
     )
 

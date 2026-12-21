@@ -1,0 +1,10 @@
+{
+  "version": "codex-cli 0.179.0",
+  "launcher_realpath": "/opt/homebrew/lib/node_modules/@openai/codex/bin/codex.js",
+  "launcher_sha256": "f9b71b1aa583ce0044f5b064997068db96696706e1922eff0dd071e25d9e6004",
+  "native_realpath": "/opt/homebrew/lib/node_modules/@openai/codex/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex",
+  "native_sha256": "dff4bebb18d09865a49a8175b4872cbeebeef752e60cdce0d061fa94ad5ab7bf",
+  "schema_bundle_sha256": "129f6d12ab8dea81dd5ab1cc3ea0fe4997830830f99d570b7517ab55acceb329",
+  "reviewed_at": "2026-12-20",
+  "review_note": "Reviewed Codex CLI 0.179.0 baseline; removed currentTime/read server request method and verified all bridge client methods."
+}

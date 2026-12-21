@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import http.client
 import json
 import logging
 import math
@@ -9,8 +10,10 @@ import os
 import pwd
 import random
 import re
+import ssl
 import stat
 import subprocess
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -35,6 +38,7 @@ from .config import Config
 from .discord_permissions import ADMINISTRATOR, VIEW_CHANNEL
 from .identify_budget import IdentifyBudget
 from .ingress import MessageEvent, RejectedEvent, authorize
+from .mobile import mobile_lists
 from .store import IngressLimitExceeded, JobStore
 
 
@@ -107,6 +111,85 @@ def _direct_urlopen(request: urllib.request.Request, *, timeout: float):
         _NoRedirectHandler(),
     )
     return opener.open(request, timeout=timeout)
+
+
+_ORIGINAL_DIRECT_URLOPEN = _direct_urlopen
+
+
+class _HTTPSConnectionPool:
+    """Thread-safe direct HTTPS keep-alive pool for discord.com (no proxies, no redirects)."""
+
+    def __init__(self, host: str = "discord.com", max_idle: int = 8):
+        self.host = host
+        self.max_idle = max_idle
+        self._lock = threading.Lock()
+        self._idle: list[http.client.HTTPSConnection] = []
+        self._context = ssl.create_default_context()
+
+    def _acquire(self, timeout: float) -> http.client.HTTPSConnection:
+        with self._lock:
+            while self._idle:
+                conn = self._idle.pop()
+                if conn.sock is not None:
+                    conn.timeout = timeout
+                    return conn
+        return http.client.HTTPSConnection(
+            self.host, port=443, timeout=timeout, context=self._context
+        )
+
+    def _release(self, conn: http.client.HTTPSConnection) -> None:
+        with self._lock:
+            if len(self._idle) < self.max_idle and conn.sock is not None:
+                self._idle.append(conn)
+                return
+        try:
+            conn.close()
+        except OSError:
+            pass
+
+    def request(
+        self,
+        method: str,
+        path: str,
+        headers: dict[str, str],
+        body: bytes | None,
+        *,
+        timeout: float = 20.0,
+    ) -> tuple[int, object]:
+        last_exc: Exception | None = None
+        for attempt in range(2):
+            conn = self._acquire(timeout)
+            reused = conn.sock is not None
+            try:
+                conn.request(method, "/api/v10" + path, body=body, headers=headers)
+                response = conn.getresponse()
+                raw = response.read()
+                status = response.status
+                # Never follow redirects; return status directly so caller fails closed.
+                if response.will_close or 300 <= status < 400:
+                    conn.close()
+                else:
+                    self._release(conn)
+                if 200 <= status < 300:
+                    return status, json.loads(raw) if raw else None
+                try:
+                    payload = json.loads(raw) if raw else {}
+                except json.JSONDecodeError:
+                    payload = {}
+                return status, payload
+            except (http.client.HTTPException, OSError) as exc:
+                try:
+                    conn.close()
+                except OSError:
+                    pass
+                last_exc = exc
+                if reused and attempt == 0 and method in {"GET", "HEAD", "OPTIONS", "PUT", "DELETE"}:
+                    continue
+                raise
+        raise last_exc or OSError("Discord HTTPS connection failed")
+
+
+_DISCORD_POOL = _HTTPSConnectionPool()
 
 
 class DiscordHTTPError(RuntimeError):
@@ -315,15 +398,19 @@ async def discord_request(
     _require_direct_discord_transport()
 
     def call_once():
+        headers = {
+            "Authorization": f"Bot {token}",
+            "Content-Type": "application/json",
+            "User-Agent": "Disco Party-Codex-Bridge/0.2",
+        }
+        encoded = None if body is None else json.dumps(body).encode()
+        if _direct_urlopen is _ORIGINAL_DIRECT_URLOPEN:
+            return _DISCORD_POOL.request(method, path, headers, encoded, timeout=20.0)
         request = urllib.request.Request(
             "https://discord.com/api/v10" + path,
-            data=None if body is None else json.dumps(body).encode(),
+            data=encoded,
             method=method,
-            headers={
-                "Authorization": f"Bot {token}",
-                "Content-Type": "application/json",
-                "User-Agent": "Disco Party-Codex-Bridge/0.2",
-            },
+            headers=headers,
         )
         try:
             with _direct_urlopen(request, timeout=20) as response:
@@ -590,15 +677,18 @@ def _verify_private_channel_audience(
 
 
 async def verify_owner_private_audience(token: str, config: Config) -> None:
-    """Prove the configured channel is private to the owner and bridge."""
+    """Prove every configured root channel is private to the owner and bridge."""
 
     if config.channel_trust != "owner_private":
         return
+    root_ids = config.root_channel_ids()
     try:
-        guild, channel = await asyncio.gather(
+        fetched = await asyncio.gather(
             discord_request(token, "GET", f"/guilds/{config.guild_id}"),
-            discord_request(token, "GET", f"/channels/{config.channel_id}"),
+            *(discord_request(token, "GET", f"/channels/{cid}") for cid in root_ids),
         )
+        guild = fetched[0]
+        channels = fetched[1:]
     except Exception as exc:
         raise AudienceViolation(
             "owner_private audience permissions could not be verified"
@@ -637,7 +727,8 @@ async def verify_owner_private_audience(token: str, config: Config) -> None:
         raise AudienceViolation(
             "owner_private is invalid because the owner is not in the guild"
         )
-    _verify_private_channel_audience(guild, channel, all_members, config)
+    for root_id, channel in zip(root_ids, channels):
+        _verify_private_channel_audience(guild, channel, all_members, config.for_root(root_id))
 
 
 async def verify_runtime_security_posture(token: str, config: Config) -> None:
@@ -1061,7 +1152,7 @@ async def send_result(
     destination_id: str | None = None,
     store: JobStore | None = None,
 ) -> str:
-    safe = public_safe_output(text, config.channel_trust)
+    safe = mobile_lists(public_safe_output(text, config.channel_trust))
     chunks = split_message(safe)
     target = destination_id or config.channel_id
     records = [
@@ -1130,13 +1221,20 @@ async def handle_message_data(
     data: dict,
     bot_id: str,
     application_id: str,
+    *,
+    verified_history_guild_id: str | None = None,
+    wake_event: asyncio.Event | None = None,
 ) -> bool:
     event = _event_from_data(data, bot_id, application_id)
-    is_root = event.channel_id == config.channel_id
+    if event.guild_id is None and verified_history_guild_id == config.guild_id:
+        event = replace(event, guild_id=verified_history_guild_id)
+    root_lane = config.lane_for_root(event.channel_id)
+    is_root = root_lane is not None
     managed_root = store.managed_root(event.channel_id)
     is_managed_thread = managed_root is not None
     if not is_root and not is_managed_thread:
         return False
+    lane = root_lane or "cloud"
     if managed_root is not None:
         root = store.job_status(managed_root)
         if root is None or store.job_policy_binding(managed_root) != store.policy_binding:
@@ -1145,14 +1243,20 @@ async def handle_message_data(
         _state, _ready, root_thread, guild, channel, author, _content = root
         if (
             guild != config.guild_id
-            or channel != config.channel_id
+            or channel not in config.root_channel_ids()
             or author != config.owner_user_id
             or root_thread != event.channel_id
         ):
             log.error("invalid_managed_thread_binding thread_id=%s", event.channel_id)
             return False
+        lane = config.lane_for_root(channel) or store.lane_for(managed_root)
+    scoped_config = (
+        config.for_root(event.channel_id)
+        if is_root
+        else replace(config, channel_id=event.channel_id)
+    )
     try:
-        authorize(event, config if is_root else replace(config, channel_id=event.channel_id))
+        authorize(event, scoped_config)
     except RejectedEvent:
         return False
     reject_sensitive_ingress = (
@@ -1167,7 +1271,7 @@ async def handle_message_data(
         )
         await acknowledge_sensitive_rejection(
             token,
-            config if is_root else replace(config, channel_id=event.channel_id),
+            scoped_config,
             event.event_id,
         )
         return False
@@ -1206,7 +1310,11 @@ async def handle_message_data(
             raise RuntimeError(
                 "follow-up Discord event ID replayed with different immutable content"
             )
-        await acknowledge(token, replace(config, channel_id=event.channel_id), event.event_id)
+        if lane != "cloud":
+            store.set_lane(event.event_id, lane)
+        await acknowledge(token, scoped_config, event.event_id)
+        if inserted and wake_event is not None:
+            wake_event.set()
         return inserted
 
     try:
@@ -1239,42 +1347,116 @@ async def handle_message_data(
         raise RuntimeError("Discord event ID replayed with different immutable content")
     if not inserted and (state != "queued" or ready):
         return False
-    await acknowledge(token, config, event.event_id)
+    if lane != "cloud":
+        store.set_lane(event.event_id, lane)
     thread_id = stored_thread or store.thread_for(f"discord:{event.event_id}")
-    if not thread_id:
-        thread_id = await ensure_response_thread(token, config, event.event_id, event.content)
+    if lane == "quick" and not thread_id:
+        _, thread_id = await asyncio.gather(
+            acknowledge(token, scoped_config, event.event_id),
+            ensure_response_thread(token, scoped_config, event.event_id, event.content),
+        )
+    else:
+        await acknowledge(token, scoped_config, event.event_id)
+        if not thread_id:
+            thread_id = await ensure_response_thread(
+                token, scoped_config, event.event_id, event.content
+            )
     store.save_thread(f"discord:{event.event_id}", thread_id)
     store.save_managed_thread(thread_id, event.event_id)
+    if lane != "cloud":
+        store.set_lane(thread_id, lane)
     if store.cursor_for(thread_id) is None:
         store.save_cursor(thread_id, event.event_id)
     if not store.make_ready(event.event_id, thread_id):
         raise RuntimeError("failed to transition root Discord event to ready")
+    if wake_event is not None:
+        wake_event.set()
     return True
 
 
-async def reconcile_recent(
-    token: str, config: Config, store: JobStore, bot_id: str, application_id: str
-) -> None:
-    for event_id in store.unready_root_ids(config.channel_id):
-        try:
-            data = await discord_request(
-                token, "GET", f"/channels/{config.channel_id}/messages/{event_id}"
-            )
-        except DiscordHTTPError as exc:
-            if exc.status == 404:
-                if not store.cancel_unready_root(event_id, config.channel_id):
-                    raise RuntimeError(
-                        "vanished root reservation changed during cancellation"
-                    )
-                log.error(
-                    "reserved_root_message_missing_cancelled event_id=%s",
-                    event_id,
-                )
-                continue
-            raise
-        await handle_message_data(token, config, store, data, bot_id, application_id)
+async def _verify_history_channel_guild(
+    token: str,
+    config: Config,
+    store: JobStore,
+    channel_id: str,
+    cache: dict[str, str | None],
+) -> str | None:
+    """Verify live Discord channel/guild/parent metadata before accepting guild-less history rows."""
+    if channel_id in cache:
+        return cache[channel_id]
+    is_root = channel_id in config.root_channel_ids()
+    if not is_root:
+        managed_root = store.managed_root(channel_id)
+        if managed_root is None:
+            cache[channel_id] = None
+            return None
+        root = store.job_status(managed_root)
+        if (
+            root is None
+            or root[3] != config.guild_id
+            or root[4] not in config.root_channel_ids()
+            or root[2] != channel_id
+        ):
+            cache[channel_id] = None
+            return None
+    try:
+        meta = await discord_request(token, "GET", f"/channels/{channel_id}")
+    except DiscordHTTPError:
+        cache[channel_id] = None
+        return None
+    if not isinstance(meta, dict):
+        cache[channel_id] = None
+        return None
+    if str(meta.get("id") or "") != channel_id or str(meta.get("guild_id") or "") != config.guild_id:
+        cache[channel_id] = None
+        return None
+    if not is_root and str(meta.get("parent_id") or "") not in config.root_channel_ids():
+        cache[channel_id] = None
+        return None
+    cache[channel_id] = config.guild_id
+    return config.guild_id
 
-    channels = [config.channel_id, *store.managed_threads()]
+
+async def reconcile_recent(
+    token: str,
+    config: Config,
+    store: JobStore,
+    bot_id: str,
+    application_id: str,
+    *,
+    wake_event: asyncio.Event | None = None,
+) -> None:
+    channel_guild_cache: dict[str, str | None] = {}
+    for root_id in config.root_channel_ids():
+        for event_id in store.unready_root_ids(root_id):
+            try:
+                data = await discord_request(
+                    token, "GET", f"/channels/{root_id}/messages/{event_id}"
+                )
+            except DiscordHTTPError as exc:
+                if exc.status == 404:
+                    if not store.cancel_unready_root(event_id, root_id):
+                        raise RuntimeError(
+                            "vanished root reservation changed during cancellation"
+                        )
+                    log.error(
+                        "reserved_root_message_missing_cancelled event_id=%s",
+                        event_id,
+                    )
+                    continue
+                raise
+            await handle_message_data(
+                token,
+                config,
+                store,
+                data,
+                bot_id,
+                application_id,
+                verified_history_guild_id=config.guild_id,
+                wake_event=wake_event,
+            )
+
+    channels = [*config.root_channel_ids(), *store.managed_threads()]
     for channel_id in dict.fromkeys(channels):
         cursor = store.cursor_for(channel_id)
         while True:
@@ -1284,12 +1466,26 @@ async def reconcile_recent(
                     token, "GET", f"/channels/{channel_id}/messages?limit=100{suffix}"
                 )
             except DiscordHTTPError as exc:
-                if exc.status in {403, 404} and channel_id != config.channel_id:
+                if exc.status in {403, 404} and channel_id not in config.root_channel_ids():
                     break
                 raise
             ordered = sorted(rows or [], key=lambda row: int(row.get("id", "0")))
             for data in ordered:
-                await handle_message_data(token, config, store, data, bot_id, application_id)
+                verified_guild = None
+                if data.get("guild_id") is None:
+                    verified_guild = await _verify_history_channel_guild(
+                        token, config, store, channel_id, channel_guild_cache
+                    )
+                await handle_message_data(
+                    token,
+                    config,
+                    store,
+                    data,
+                    bot_id,
+                    application_id,
+                    verified_history_guild_id=verified_guild,
+                    wake_event=wake_event,
+                )
                 cursor = str(data["id"])
                 store.save_cursor(channel_id, cursor)
             if len(ordered) < 100:

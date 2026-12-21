@@ -59,11 +59,11 @@ MAINTENANCE_PHRASE = (
 )
 LEGACY_SESSION = "cx-chat"
 LEGACY_LABELS = (
-    "com.thesystem.cx-chat-healthcheck",
-    "com.thesystem.discord-gateway-client",
-    "com.thesystem.discord-marker-watcher",
-    "com.thesystem.cx-chat-queue-monitor",
-    "com.thesystem.cx-chat-archive-sync",
+    "com.example.legacy.cx-chat-healthcheck",
+    "com.example.legacy.discord-gateway-client",
+    "com.example.legacy.discord-marker-watcher",
+    "com.example.legacy.cx-chat-queue-monitor",
+    "com.example.legacy.cx-chat-archive-sync",
 )
 LEGACY_STOP_ORDER = LEGACY_LABELS
 HEALTHCHECK_LABEL = LEGACY_LABELS[0]
@@ -1436,22 +1436,22 @@ def _expected_legacy_program_arguments(
     assistant = workspace_root / "x_System/Assistant"
     python = "/opt/homebrew/bin/python3"
     values = {
-        "com.thesystem.cx-chat-healthcheck": [
+        "com.example.legacy.cx-chat-healthcheck": [
             str(assistant / "scripts/healthcheck/cx-chat-healthcheck.sh")
         ],
-        "com.thesystem.discord-gateway-client": [
+        "com.example.legacy.discord-gateway-client": [
             python,
             str(assistant / "discord-gateway/client.py"),
         ],
-        "com.thesystem.discord-marker-watcher": [
+        "com.example.legacy.discord-marker-watcher": [
             python,
             str(assistant / "discord-gateway/marker-watcher.py"),
         ],
-        "com.thesystem.cx-chat-queue-monitor": [
+        "com.example.legacy.cx-chat-queue-monitor": [
             python,
             str(assistant / "conversations/scripts/queue/monitor.py"),
         ],
-        "com.thesystem.cx-chat-archive-sync": [
+        "com.example.legacy.cx-chat-archive-sync": [
             str(assistant / "scripts/run-cron.sh"),
             "cx-chat-archive-sync",
             "EXEC "
@@ -1652,7 +1652,7 @@ class MacHost:
             raise TakeoverError(f"legacy plist is not the reviewed service: {label}")
         expected_working_directory = (
             None
-            if label == "com.thesystem.cx-chat-healthcheck"
+            if label == "com.example.legacy.cx-chat-healthcheck"
             else str(workspace_root)
         )
         if value.get("WorkingDirectory") != expected_working_directory:

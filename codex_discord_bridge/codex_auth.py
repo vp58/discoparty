@@ -15,19 +15,14 @@ from pathlib import Path
 # The child receives an allowlist, not a copy of the launchd environment. In
 # particular, API keys and the Discord token never enter the App Server child.
 SAFE_ENV_VARS = {"LANG", "LC_ALL", "LC_CTYPE", "TERM", "TZ"}
-SUPPORTED_CODEX_VERSION = "codex-cli 0.153.4"
-SUPPORTED_LAUNCHER_REALPATH = Path(
-    "/opt/homebrew/lib/node_modules/@openai/codex/bin/codex.js"
-)
-SUPPORTED_LAUNCHER_SHA256 = "61b0194f3bb6534439c8d26a3ed57d0805f84b884588b761795323eeb92fcf70"
-SUPPORTED_NATIVE_REALPATH = Path(
-    "/opt/homebrew/lib/node_modules/@openai/codex/node_modules/@openai/"
-    "codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex"
-)
-SUPPORTED_NATIVE_SHA256 = "b973d440acac501fd2594a43e7ca9ce41e0a65b9dfb28d0d7a7837c99e1261e3"
-SUPPORTED_EXPERIMENTAL_SCHEMA_SHA256 = (
-    "2c84857334e81aef586066634d753df4d570ada5e54aa5125c51bf6229f1c9ec"
-)
+_PINS_PATH = Path(__file__).resolve().parent / "codex_pins.json"
+_PINS = json.loads(_PINS_PATH.read_text(encoding="utf-8"))
+SUPPORTED_CODEX_VERSION = str(_PINS["version"])
+SUPPORTED_LAUNCHER_REALPATH = Path(_PINS["launcher_realpath"])
+SUPPORTED_LAUNCHER_SHA256 = str(_PINS["launcher_sha256"])
+SUPPORTED_NATIVE_REALPATH = Path(_PINS["native_realpath"])
+SUPPORTED_NATIVE_SHA256 = str(_PINS["native_sha256"])
+SUPPORTED_EXPERIMENTAL_SCHEMA_SHA256 = str(_PINS["schema_bundle_sha256"])
 EXPECTED_SERVER_REQUEST_METHODS = {
     "item/commandExecution/requestApproval",
     "item/fileChange/requestApproval",
@@ -37,7 +32,6 @@ EXPECTED_SERVER_REQUEST_METHODS = {
     "item/tool/call",
     "account/chatgptAuthTokens/refresh",
     "attestation/generate",
-    "currentTime/read",
     "applyPatchApproval",
     "execCommandApproval",
 }

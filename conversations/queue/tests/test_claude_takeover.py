@@ -226,7 +226,7 @@ class Fixture:
     def __init__(self) -> None:
         self.temporary = tempfile.TemporaryDirectory(prefix="discoparty-takeover-")
         self.root = Path(self.temporary.name)
-        self.workspace = self.root / "TheSystem"
+        self.workspace = self.root / "LegacyWorkspace"
         self.conversations = self.workspace / "x_System/Assistant/conversations"
         self.state = self.conversations / "state"
         self.active = self.conversations / "active"

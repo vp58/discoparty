@@ -32,9 +32,9 @@ REQUIRED_SKILLS = (
     SkillSpec("skill-finder", Path("skill-finder"), "skill-finder"),
     SkillSpec("eli5", Path("eli5"), "eli5"),
     SkillSpec(
-        "marketing/websites/vinaytalks",
-        Path("marketing/websites/vinaytalks"),
-        "vinaytalks",
+        "publishing/web-artifact",
+        Path("publishing/web-artifact"),
+        "web-artifact",
     ),
     SkillSpec("triage", Path("triage"), "triage"),
 )
@@ -81,8 +81,8 @@ class SharedSkillBinding:
 _ELI5_PATTERN = re.compile(
     r"(?i)(?:\$eli5\b|\beli\s*5\b|\bexplain\s+like\s+i(?:'| a)?m\s+(?:5|five)\b)"
 )
-_VINAYTALKS_PATTERN = re.compile(
-    r"(?i)(?:\$marketing/websites/vinaytalks\b|\bvinaytalks(?:\.com)?\b)"
+_WEB_ARTIFACT_PATTERN = re.compile(
+    r"(?i)(?:\$publishing/web-artifact\b|\bweb-artifact(?:\.com)?\b)"
 )
 _TRIAGE_PATTERN = re.compile(
     r"(?i)(?:\$triage\b|\b(?:triage|process|clear|clean\s+up)\s+"
@@ -113,14 +113,14 @@ def select_skills(text: str) -> set[str]:
     selected: set[str] = {"skill-finder"}
     if _ELI5_PATTERN.search(text):
         selected.update(
-            {"eli5", "marketing/websites/vinaytalks"}
+            {"eli5", "publishing/web-artifact"}
         )
     artifact = _ARTIFACT_PATTERN.search(text)
-    if _VINAYTALKS_PATTERN.search(text) or (
+    if _WEB_ARTIFACT_PATTERN.search(text) or (
         artifact
         and (_CREATE_PATTERN.search(text) or _TURN_INTO_PATTERN.search(text))
     ):
-        selected.add("marketing/websites/vinaytalks")
+        selected.add("publishing/web-artifact")
     if _TRIAGE_PATTERN.search(text):
         selected.add("triage")
     return selected
